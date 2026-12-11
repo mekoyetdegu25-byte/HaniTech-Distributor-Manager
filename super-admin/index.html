@@ -67,6 +67,7 @@
 
     <!-- SIDEBAR -->
     <aside class="admin-sidebar">
+
       <div class="sidebar-brand">
         <img src="../hy-logo.png" alt="HaniTech Logo">
         <div>
@@ -76,6 +77,7 @@
       </div>
 
       <nav class="admin-navigation">
+
         <p class="nav-heading">MAIN MENU</p>
 
         <button class="nav-item active" data-page="overview">
@@ -104,9 +106,11 @@
         <button class="nav-item" data-page="settings">
           <span>⚙</span> System Settings
         </button>
+
       </nav>
 
       <div class="sidebar-footer">
+
         <div class="admin-profile">
           <div class="admin-avatar">A</div>
           <div>
@@ -114,9 +118,11 @@
             <small id="sidebarAdminEmail">Super Admin</small>
           </div>
         </div>
+
         <button id="logoutBtn" class="logout-button">
           Sign Out
         </button>
+
       </div>
     </aside>
 
@@ -179,11 +185,13 @@
           <div class="dashboard-grid">
 
             <article class="content-card">
+
               <div class="card-heading">
                 <div>
                   <h3>Recent Company Registrations</h3>
                   <p>Latest companies registered in the system</p>
                 </div>
+
                 <button class="text-button" data-page="companies">
                   View All
                 </button>
@@ -198,6 +206,7 @@
                       <th>Status</th>
                     </tr>
                   </thead>
+
                   <tbody id="recentCompanies">
                     <tr>
                       <td colspan="3">Loading companies...</td>
@@ -205,9 +214,11 @@
                   </tbody>
                 </table>
               </div>
+
             </article>
 
             <article class="content-card">
+
               <div class="card-heading">
                 <div>
                   <h3>System Activity</h3>
@@ -218,6 +229,7 @@
               <div id="recentActivities" class="activity-list">
                 <p>No recent activities.</p>
               </div>
+
             </article>
 
           </div>
@@ -225,6 +237,7 @@
 
         <!-- COMPANY APPROVALS -->
         <section class="admin-page" id="page-approvals">
+
           <div class="page-intro">
             <h2>Company Approvals</h2>
             <p>Review and approve new company registrations.</p>
@@ -232,6 +245,7 @@
 
           <div class="content-card">
             <div class="table-wrapper">
+
               <table>
                 <thead>
                   <tr>
@@ -242,18 +256,21 @@
                     <th>Action</th>
                   </tr>
                 </thead>
+
                 <tbody id="approvalCompanies">
                   <tr>
                     <td colspan="5">Loading pending companies...</td>
                   </tr>
                 </tbody>
               </table>
+
             </div>
           </div>
         </section>
 
         <!-- COMPANIES -->
         <section class="admin-page" id="page-companies">
+
           <div class="page-intro">
             <h2>Company Management</h2>
             <p>View and manage all registered companies.</p>
@@ -261,6 +278,7 @@
 
           <div class="content-card">
             <div class="table-wrapper">
+
               <table>
                 <thead>
                   <tr>
@@ -271,60 +289,102 @@
                     <th>Action</th>
                   </tr>
                 </thead>
+
                 <tbody id="allCompanies">
                   <tr>
                     <td colspan="5">Loading companies...</td>
                   </tr>
                 </tbody>
               </table>
+
             </div>
           </div>
         </section>
 
-        <!-- USERS -->
+        <!-- USER MANAGEMENT -->
         <section class="admin-page" id="page-users">
+
           <div class="page-intro">
             <h2>User Management</h2>
-            <p>Review registered users and company memberships.</p>
+            <p>Review registered users and manage account access.</p>
           </div>
 
           <div class="content-card">
+
+            <div class="card-heading">
+              <div>
+                <h3>Registered Users</h3>
+                <p>Manage user accounts and access status.</p>
+              </div>
+            </div>
+
             <div class="table-wrapper">
+
               <table>
                 <thead>
                   <tr>
                     <th>User ID</th>
-                    <th>Name</th>
-                    <th>Email</th>
-                    <th>Action</th>
+                    <th>Company</th>
+                    <th>Role</th>
+                    <th>Status / Action</th>
                   </tr>
                 </thead>
+
                 <tbody id="allUsers">
                   <tr>
-                    <td colspan="4">User records will appear here.</td>
+                    <td colspan="4">Loading users...</td>
                   </tr>
                 </tbody>
               </table>
+
             </div>
           </div>
         </section>
 
         <!-- ACTIVITY LOGS -->
         <section class="admin-page" id="page-activities">
+
           <div class="page-intro">
             <h2>Activity Logs</h2>
             <p>Track administrative actions and system events.</p>
           </div>
 
           <div class="content-card">
-            <div id="activityLogs">
-              No activity records available.
+
+            <div class="card-heading">
+              <div>
+                <h3>Administrative Activity History</h3>
+                <p>Recent actions performed by Super Admin.</p>
+              </div>
+            </div>
+
+            <div class="table-wrapper">
+
+              <table>
+                <thead>
+                  <tr>
+                    <th>Action</th>
+                    <th>Target Type</th>
+                    <th>Target Name / ID</th>
+                    <th>Administrator</th>
+                    <th>Date</th>
+                  </tr>
+                </thead>
+
+                <tbody id="allActivities">
+                  <tr>
+                    <td colspan="5">Loading activity records...</td>
+                  </tr>
+                </tbody>
+              </table>
+
             </div>
           </div>
         </section>
 
-        <!-- SETTINGS -->
+        <!-- SYSTEM SETTINGS -->
         <section class="admin-page" id="page-settings">
+
           <div class="page-intro">
             <h2>System Settings</h2>
             <p>Manage general system information and configuration.</p>
@@ -332,10 +392,26 @@
 
           <div class="content-card">
             <h3>System Information</h3>
-            <p><strong>Application:</strong> HaniTech Distributor Manager</p>
-            <p><strong>Administration:</strong> Super Admin Portal</p>
-            <p><strong>Backend:</strong> Firebase Authentication & Firestore</p>
-            <p><strong>Access:</strong> Protected Super Admin Account</p>
+
+            <p>
+              <strong>Application:</strong>
+              HaniTech Distributor Manager
+            </p>
+
+            <p>
+              <strong>Administration:</strong>
+              Super Admin Portal
+            </p>
+
+            <p>
+              <strong>Backend:</strong>
+              Firebase Authentication & Firestore
+            </p>
+
+            <p>
+              <strong>Access:</strong>
+              Protected Super Admin Account
+            </p>
           </div>
         </section>
 
@@ -345,5 +421,6 @@
   </main>
 
   <script type="module" src="app.js"></script>
+
 </body>
 </html>
