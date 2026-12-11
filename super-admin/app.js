@@ -48,19 +48,33 @@ function showDashboard(user) {
 }
 
 // Verify Super Admin from Firestore
+
 async function verifySuperAdmin(user) {
   try {
+    console.log("AUTH UID:", user.uid);
+    console.log("AUTH EMAIL:", user.email);
+    console.log("FIREBASE PROJECT:", firebaseConfig.projectId);
+
     const adminRef = doc(db, "admins", user.uid);
     const adminSnap = await getDoc(adminRef);
 
+    console.log("ADMIN DOCUMENT EXISTS:", adminSnap.exists());
+
     if (!adminSnap.exists()) {
+      console.error(
+        "Admin document not found:",
+        `admins/${user.uid}`
+      );
+
       await signOut(auth);
       showLogin();
-      showMessage("Access denied. You are not a Super Admin.");
+      showMessage("Admin document not found. Check UID.");
       return;
     }
 
     const adminData = adminSnap.data();
+
+    console.log("ADMIN DATA:", adminData);
 
     if (
       adminData.active !== true ||
@@ -68,7 +82,7 @@ async function verifySuperAdmin(user) {
     ) {
       await signOut(auth);
       showLogin();
-      showMessage("Your Super Admin account is inactive or unauthorized.");
+      showMessage("Admin role or status is incorrect.");
       return;
     }
 
@@ -76,11 +90,13 @@ async function verifySuperAdmin(user) {
 
   } catch (error) {
     console.error("Admin verification error:", error);
+
     await signOut(auth);
     showLogin();
     showMessage("Unable to verify administrator access.");
   }
 }
+
 
 // Login
 loginForm.addEventListener("submit", async (event) => {
