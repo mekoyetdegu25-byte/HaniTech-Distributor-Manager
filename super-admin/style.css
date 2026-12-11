@@ -289,3 +289,9 @@ form button:disabled {
 [hidden] {
   display: none !important;
 }
+
+
+#loginPanel[hidden],
+#dashboardPanel[hidden] {
+  display: none !important;
+}
