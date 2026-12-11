@@ -9,106 +9,152 @@
 </head>
 <body class="min-h-screen flex flex-col md:flex-row bg-slate-50 text-slate-900">
 
+  <!-- Login Overlay -->
+  <div id="loginOverlay" class="hidden fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-sm w-full p-6">
+      <div class="flex items-center gap-3 mb-5">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-yellow-400 to-slate-400 p-0.5 flex items-center justify-center">
+          <div class="w-full h-full bg-white rounded-[10px] flex items-center justify-center font-extrabold text-sm">
+            <span class="text-amber-500">H</span><span class="text-slate-500">Y</span>
+          </div>
+        </div>
+        <div>
+          <h2 class="font-bold text-base brand-title-text">HY Distributor Manager</h2>
+          <p class="text-xs text-slate-500">Authorized Access / የመግቢያ ገጽ</p>
+        </div>
+      </div>
+      <form onsubmit="handleLogin(event)" class="space-y-3">
+        <input required type="email" name="email" placeholder="Email Address" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
+        <input required type="password" name="password" placeholder="Password" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
+        <select name="role" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm">
+          <option value="Admin">Admin (Full Access)</option>
+          <option value="Sales">Sales / Storekeeper</option>
+        </select>
+        <button type="submit" class="gold-btn w-full py-2.5 rounded-lg text-sm">Sign In / ግባ</button>
+      </form>
+    </div>
+  </div>
+
   <!-- Desktop Sidebar -->
   <aside class="hidden md:flex md:w-64 md:flex-col bg-white border-r border-slate-200 shrink-0">
     <div class="p-5 border-b border-slate-200 flex items-center gap-3">
-      <!-- Metallic Gold & Silver HY SVG Brand Emblem -->
-      <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-yellow-400 via-amber-500 to-slate-400 p-0.5 shadow-sm flex items-center justify-center">
-        <div class="w-full h-full bg-white rounded-[10px] flex items-center justify-center font-extrabold text-sm tracking-tight">
+      <div id="brandLogoBox" class="w-10 h-10 rounded-xl bg-gradient-to-br from-yellow-400 via-amber-500 to-slate-400 p-0.5 shadow-sm flex items-center justify-center overflow-hidden">
+        <div class="w-full h-full bg-white rounded-[10px] flex items-center justify-center font-extrabold text-sm">
           <span class="text-amber-500">H</span><span class="text-slate-500">Y</span>
         </div>
       </div>
-      <div>
-        <h1 class="font-bold text-sm text-slate-900 leading-tight" data-i18n="appTitle">HY Distributor Manager</h1>
+      <div class="min-w-0">
+        <h1 class="font-bold text-sm text-slate-900 truncate brand-title-text">HY Distributor Manager</h1>
         <p class="text-[10px] font-semibold tracking-wider text-slate-400 uppercase" data-i18n="appSubtitle">DISTRIBUTION SYSTEM</p>
       </div>
     </div>
 
-    <nav class="flex-1 py-4 space-y-1">
-      <button onclick="switchTab('dashboard')" data-tab="dashboard" class="nav-item active w-full flex items-center gap-3 px-5 py-3 text-sm text-slate-700 hover:bg-slate-50 transition">
+    <nav class="flex-1 py-3 space-y-1 overflow-y-auto">
+      <button onclick="switchTab('dashboard')" data-tab="dashboard" class="nav-item active w-full flex items-center gap-3 px-5 py-2.5 text-sm text-slate-700 hover:bg-slate-50 transition">
         <span>📊</span> <span data-i18n="dashboard">Dashboard</span>
       </button>
-      <button onclick="switchTab('suppliers')" data-tab="suppliers" class="nav-item w-full flex items-center gap-3 px-5 py-3 text-sm text-slate-700 hover:bg-slate-50 transition">
+      <button onclick="switchTab('suppliers')" data-tab="suppliers" class="nav-item w-full flex items-center gap-3 px-5 py-2.5 text-sm text-slate-700 hover:bg-slate-50 transition">
         <span>🏭</span> <span data-i18n="suppliers">Suppliers & Stock-In</span>
       </button>
-      <button onclick="switchTab('products')" data-tab="products" class="nav-item w-full flex items-center gap-3 px-5 py-3 text-sm text-slate-700 hover:bg-slate-50 transition">
-        <span>📦</span> <span data-i18n="products">Products / Inventory</span>
+      <button onclick="switchTab('products')" data-tab="products" class="nav-item w-full flex items-center gap-3 px-5 py-2.5 text-sm text-slate-700 hover:bg-slate-50 transition">
+        <span>📦</span> <span data-i18n="products">Warehouse Stock</span>
       </button>
-      <button onclick="switchTab('distributors')" data-tab="distributors" class="nav-item w-full flex items-center gap-3 px-5 py-3 text-sm text-slate-700 hover:bg-slate-50 transition">
+      <button onclick="switchTab('distributors')" data-tab="distributors" class="nav-item w-full flex items-center gap-3 px-5 py-2.5 text-sm text-slate-700 hover:bg-slate-50 transition">
         <span>🤝</span> <span data-i18n="distributors">Distributors</span>
       </button>
-      <button onclick="switchTab('dispatch')" data-tab="dispatch" class="nav-item w-full flex items-center gap-3 px-5 py-3 text-sm text-slate-700 hover:bg-slate-50 transition">
+      <button onclick="switchTab('dispatch')" data-tab="dispatch" class="nav-item w-full flex items-center gap-3 px-5 py-2.5 text-sm text-slate-700 hover:bg-slate-50 transition">
         <span>🚚</span> <span data-i18n="dispatch">Stock & Dispatch</span>
       </button>
-      <button onclick="switchTab('payments')" data-tab="payments" class="nav-item w-full flex items-center gap-3 px-5 py-3 text-sm text-slate-700 hover:bg-slate-50 transition">
-        <span>💳</span> <span data-i18n="payments">Payments & Credit</span>
+      <button onclick="switchTab('returns')" data-tab="returns" class="nav-item w-full flex items-center gap-3 px-5 py-2.5 text-sm text-slate-700 hover:bg-slate-50 transition">
+        <span>↩️</span> <span data-i18n="returns">Sales Returns</span>
+      </button>
+      <button onclick="switchTab('credit')" data-tab="credit" class="nav-item w-full flex items-center gap-3 px-5 py-2.5 text-sm text-slate-700 hover:bg-slate-50 transition">
+        <span>🧾</span> <span data-i18n="credit">Credit & Receivables</span>
+      </button>
+      <button onclick="switchTab('payments')" data-tab="payments" class="nav-item w-full flex items-center gap-3 px-5 py-2.5 text-sm text-slate-700 hover:bg-slate-50 transition">
+        <span>💳</span> <span data-i18n="payments">Payments & Collections</span>
+      </button>
+      <button onclick="switchTab('reports')" data-tab="reports" class="nav-item w-full flex items-center gap-3 px-5 py-2.5 text-sm text-slate-700 hover:bg-slate-50 transition">
+        <span>📈</span> <span data-i18n="reports">Reports & Analytics</span>
+      </button>
+      <button onclick="switchTab('settings')" data-tab="settings" class="nav-item w-full flex items-center gap-3 px-5 py-2.5 text-sm text-slate-700 hover:bg-slate-50 transition">
+        <span>⚙️</span> <span data-i18n="settings">Settings</span>
       </button>
     </nav>
 
-    <div class="p-4 border-t border-slate-200">
-      <span id="firebaseBadge" class="px-3 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-800">● Demo Mode</span>
+    <div class="p-4 border-t border-slate-200 space-y-2">
+      <span id="firebaseBadge" class="block text-center px-3 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-800">● Demo Mode</span>
+      <button onclick="handleLogout()" class="w-full py-1.5 text-xs text-slate-500 hover:text-rose-600 font-medium" data-i18n="logout">Sign Out</button>
     </div>
   </aside>
 
   <!-- Main Workspace -->
   <div class="flex-1 flex flex-col min-w-0">
-    <!-- Top Header -->
-    <header class="bg-white border-b border-slate-200 px-4 md:px-6 py-3.5 flex items-center justify-between sticky top-0 z-20">
+    <header class="bg-white border-b border-slate-200 px-4 md:px-6 py-3 flex items-center justify-between sticky top-0 z-20">
       <div class="flex items-center gap-2.5 md:hidden">
-        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-yellow-400 to-slate-400 p-0.5">
+        <div id="mobileLogoBox" class="w-8 h-8 rounded-lg bg-gradient-to-br from-yellow-400 to-slate-400 p-0.5 overflow-hidden">
           <div class="w-full h-full bg-white rounded-[6px] flex items-center justify-center font-extrabold text-xs">
             <span class="text-amber-500">H</span><span class="text-slate-500">Y</span>
           </div>
         </div>
-        <span class="font-bold text-sm" data-i18n="appTitle">HY Distributor</span>
+        <span class="font-bold text-sm truncate max-w-[140px] brand-title-text">HY Distributor</span>
       </div>
 
       <div class="hidden md:block">
-        <p class="text-xs text-slate-500">HY Distribution Operations</p>
+        <p class="text-xs text-slate-500 brand-title-text">HY Distribution Enterprise</p>
       </div>
 
-      <div class="flex items-center gap-3">
-        <!-- Bilingual Toggle -->
-        <div class="bg-slate-100 p-1 rounded-lg border border-slate-200 flex items-center">
-          <button id="btn-en" onclick="setLanguage('en')" class="px-2.5 py-1 rounded-md text-xs font-bold bg-yellow-400 text-slate-900">EN</button>
-          <button id="btn-am" onclick="setLanguage('am')" class="px-2.5 py-1 rounded-md text-xs font-medium text-slate-600">አማ</button>
+      <div class="flex items-center gap-2.5 relative">
+        <button onclick="toggleAlertPopover()" class="relative p-2 rounded-lg border border-slate-200 bg-slate-50 hover:bg-yellow-50">
+          <span class="text-sm">🔔</span>
+          <span id="lowStockBadge" class="hidden absolute -top-1 -right-1 bg-rose-600 text-white text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center">0</span>
+        </button>
+        <div id="alertPopover" class="hidden absolute right-0 top-12 w-64 bg-white border border-slate-200 rounded-xl shadow-lg p-3 z-40">
+          <p class="text-xs font-bold text-slate-800 border-b border-slate-100 pb-1.5 mb-1" data-i18n="lowStockAlerts">System Alerts</p>
+          <div id="alertPopoverList"></div>
         </div>
 
-        <button onclick="openModal('dispatch')" class="gold-btn px-3.5 py-2 rounded-lg text-xs" data-i18n="newDispatch">+ New Dispatch</button>
+        <div class="bg-slate-100 p-1 rounded-lg border border-slate-200 flex items-center">
+          <button id="btn-en" onclick="setLanguage('en')" class="px-2 py-1 rounded-md text-xs font-bold bg-yellow-400 text-slate-900">EN</button>
+          <button id="btn-am" onclick="setLanguage('am')" class="px-2 py-1 rounded-md text-xs font-medium text-slate-600">አማ</button>
+        </div>
+
+        <button onclick="switchTab('reports')" class="md:hidden p-2 rounded-lg border border-slate-200 bg-slate-50 text-xs">📈</button>
+        <button onclick="switchTab('settings')" class="md:hidden p-2 rounded-lg border border-slate-200 bg-slate-50 text-xs">⚙️</button>
+        <button onclick="openModal('dispatch')" class="hidden sm:inline-block gold-btn px-3.5 py-2 rounded-lg text-xs" data-i18n="newDispatch">+ Multi-Item Dispatch</button>
       </div>
     </header>
 
-    <!-- Dynamic View Container -->
     <main id="mainView" class="flex-1 p-4 md:p-6 max-w-7xl w-full mx-auto"></main>
   </div>
 
   <!-- Mobile Bottom Navigation -->
   <nav class="md:hidden fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 flex justify-around py-2 z-30">
-    <button onclick="switchTab('dashboard')" data-tab="dashboard" class="mobile-nav-item active flex flex-col items-center text-[11px] text-slate-500">
+    <button onclick="switchTab('dashboard')" data-tab="dashboard" class="mobile-nav-item active flex flex-col items-center text-[10px] text-slate-500">
       <span class="text-base">📊</span>
-      <span data-i18n="dashboard">Dashboard</span>
+      <span>Home</span>
     </button>
-    <button onclick="switchTab('suppliers')" data-tab="suppliers" class="mobile-nav-item flex flex-col items-center text-[11px] text-slate-500">
-      <span class="text-base">🏭</span>
-      <span>Suppliers</span>
+    <button onclick="switchTab('dispatch')" data-tab="dispatch" class="mobile-nav-item flex flex-col items-center text-[10px] text-slate-500">
+      <span class="text-base">🚚</span>
+      <span>Dispatch</span>
     </button>
-    <button onclick="switchTab('products')" data-tab="products" class="mobile-nav-item flex flex-col items-center text-[11px] text-slate-500">
-      <span class="text-base">📦</span>
-      <span>Stock</span>
+    <button onclick="switchTab('credit')" data-tab="credit" class="mobile-nav-item flex flex-col items-center text-[10px] text-slate-500">
+      <span class="text-base">🧾</span>
+      <span>Credit</span>
     </button>
-    <button onclick="switchTab('distributors')" data-tab="distributors" class="mobile-nav-item flex flex-col items-center text-[11px] text-slate-500">
-      <span class="text-base">🤝</span>
-      <span>Agents</span>
-    </button>
-    <button onclick="switchTab('payments')" data-tab="payments" class="mobile-nav-item flex flex-col items-center text-[11px] text-slate-500">
+    <button onclick="switchTab('payments')" data-tab="payments" class="mobile-nav-item flex flex-col items-center text-[10px] text-slate-500">
       <span class="text-base">💳</span>
       <span>Payments</span>
     </button>
+    <button onclick="switchTab('reports')" data-tab="reports" class="mobile-nav-item flex flex-col items-center text-[10px] text-slate-500">
+      <span class="text-base">📈</span>
+      <span>Reports</span>
+    </button>
   </nav>
 
-  <!-- Reusable Modal -->
+  <!-- Modal -->
   <div id="modalOverlay" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-    <div id="modalContent" class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-md w-full p-6"></div>
+    <div id="modalContent" class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-lg w-full p-6 max-h-[90vh] overflow-y-auto"></div>
   </div>
 
   <script type="module" src="app.js"></script>

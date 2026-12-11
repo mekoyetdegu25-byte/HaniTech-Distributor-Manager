@@ -11,13 +11,35 @@ import {
   serverTimestamp,
   increment
 } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
-import { firebaseConfig } from "./firebase-config.js";
+import {
+  getAuth,
+  signInWithEmailAndPassword,
+  onAuthStateChanged,
+  signOut
+} from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+import { firebaseConfig as fileConfig } from "./firebase-config.js";
 
-// State Management
+// App State
 let currentLang = localStorage.getItem("hy_lang") || "en";
 let currentTab = "dashboard";
 let db = null;
+let auth = null;
 let isFirebaseConnected = false;
+let currentUser = null;
+
+// Settings State
+const settings = JSON.parse(localStorage.getItem("hy_settings") || "null") || {
+  companyName: "HY Distribution Enterprise",
+  companyPhone: "+251 911 000 000",
+  companyAddress: "Addis Ababa, Ethiopia",
+  currency: "ETB",
+  lowStockThreshold: 100,
+  defaultCreditDays: 15,
+  enforceCreditLimit: true,
+  requireLogin: false,
+  userRole: "Admin", // Admin or Sales
+  logoBase64: ""
+};
 
 const state = {
   suppliers: [],
@@ -25,78 +47,113 @@ const state = {
   distributors: [],
   stockEntries: [],
   dispatches: [],
+  returns: [],
   payments: []
 };
 
-// Translations
+// Filter States
+let searchQuery = "";
+let filterDateFrom = "";
+let filterDateTo = "";
+let filterStatus = "ALL";
+let creditFilterMode = "ALL"; // ALL, OVERDUE, DUE_SOON
+let reportDateFrom = "";
+let reportDateTo = "";
+let selectedStatementDistributorId = "";
+
+// Bilingual Dictionary
 const i18n = {
   en: {
-    appTitle: "HY Distributor Manager",
     appSubtitle: "DISTRIBUTION SYSTEM",
     dashboard: "Dashboard",
     suppliers: "Suppliers & Stock-In",
-    products: "Products / Inventory",
+    products: "Warehouse Stock",
     distributors: "Distributors",
     dispatch: "Stock & Dispatch",
-    payments: "Payments & Credit",
-    settings: "Firebase Status",
+    returns: "Sales Returns",
+    credit: "Credit & Receivables",
+    payments: "Payments & Collections",
+    reports: "Reports & Analytics",
+    settings: "Settings",
     totalSales: "Total Sales",
+    grossProfit: "Estimated Profit",
     availableStock: "Available Stock",
     unpaidCredit: "Unpaid Credit",
     activeDistributors: "Active Distributors",
-    newDispatch: "+ New Dispatch",
+    newDispatch: "+ Multi-Item Dispatch",
     newStockIn: "+ Stock-In",
+    newReturn: "+ Record Return",
     recordPayment: "+ Record Payment",
     addSupplier: "+ Add Supplier",
     addProduct: "+ Add Product",
     addDistributor: "+ Add Distributor",
-    recentDispatches: "Recent Dispatches & Balances",
+    recentDispatches: "Dispatches & Invoices",
     supplierDirectory: "Suppliers Directory",
-    stockInHistory: "Stock-In History (Purchases)",
+    stockInHistory: "Stock-In History",
     inventoryList: "Warehouse Inventory",
     distributorList: "Distributors Directory",
+    returnsHistory: "Returned Goods Log",
+    creditTitle: "Credit Ledger & Receivables",
     paymentHistory: "Payments & Collections",
+    reportsTitle: "Business & Financial Reports",
+    settingsTitle: "System & Firebase Settings",
+    exportCsv: "Export CSV",
+    printReceipt: "Print / PDF",
+    lowStockAlerts: "Low Stock Alerts",
+    noAlerts: "All stock levels are healthy.",
     statusConnected: "Firebase Live Connected",
-    statusDemo: "Demo Mode (Update firebase-config.js)",
-    currency: "ETB",
+    statusDemo: "Demo Mode (Local Storage)",
     units: "Units",
     agents: "Agents",
-    save: "Save Record",
-    cancel: "Cancel"
+    save: "Save",
+    cancel: "Cancel",
+    logout: "Sign Out"
   },
   am: {
-    appTitle: "HY የስርጭት መቆጣጠሪያ",
-    appSubtitle: "የአከፋፋዮች ሲስተም",
+    appSubtitle: "የአከፋፋዮች እና ስርጭት ሲስተም",
     dashboard: "ዳሽቦርድ",
     suppliers: "አቅራቢዎች እና ዕቃ መግቢያ",
     products: "የመጋዘን ዕቃዎች",
     distributors: "አከፋፋዮች",
     dispatch: "ስርጭት (Dispatch)",
-    payments: "ክፍያ እና ዱቤ",
-    settings: "የFirebase ሁኔታ",
+    returns: "የተመላሽ ዕቃዎች",
+    credit: "ዱቤ እና ዕዳ ክትትል (Credit)",
+    payments: "ክፍያዎች (Payments)",
+    reports: "ሪፖርቶች (Reports)",
+    settings: "ቅንብሮች (Settings)",
     totalSales: "ጠቅላላ ሽያጭ",
+    grossProfit: "የተገመተ ትርፍ",
     availableStock: "በመጋዘን ያለ ዕቃ",
     unpaidCredit: "ያልተሰበሰበ ዱቤ",
     activeDistributors: "ንቁ አከፋፋዮች",
     newDispatch: "+ አዲስ ስርጭት",
     newStockIn: "+ ዕቃ አስገባ",
+    newReturn: "+ ተመላሽ መዝግብ",
     recordPayment: "+ ክፍያ መዝግብ",
     addSupplier: "+ አቅራቢ ጨምር",
     addProduct: "+ ዕቃ ጨምር",
     addDistributor: "+ አከፋፋይ ጨምር",
-    recentDispatches: "የቅርብ ጊዜ ስርጭቶች እና ቀሪ ሂሳብ",
+    recentDispatches: "የስርጭት እና ደረሰኝ ዝርዝር",
     supplierDirectory: "የአቅራቢዎች ዝርዝር",
     stockInHistory: "የገቡ ዕቃዎች ታሪክ",
     inventoryList: "የመጋዘን ዕቃዎች ክምችት",
     distributorList: "የአከፋፋዮች ዝርዝር",
+    returnsHistory: "የተመለሱ ዕቃዎች ዝርዝር",
+    creditTitle: "የዱቤ እና የሚሰበሰብ ገንዘብ ዝርዝር",
     paymentHistory: "የክፍያዎች ታሪክ",
+    reportsTitle: "የንግድ እና የሂሳብ ሪፖርቶች",
+    settingsTitle: "የሲስተም እና Firebase ቅንብሮች",
+    exportCsv: "Excel/CSV አውርድ",
+    printReceipt: "ደረሰኝ አትም / PDF",
+    lowStockAlerts: "ሊያልቁ የተቃረቡ ዕቃዎች",
+    noAlerts: "ሁሉም ዕቃዎች በበቂ ሁኔታ አሉ።",
     statusConnected: "Firebase በቀጥታ ተገናኝቷል",
-    statusDemo: "የሙከራ ሁኔታ (firebase-config.js ያስተካክሉ)",
-    currency: "ብር",
+    statusDemo: "የሙከራ ሁኔታ (Local Storage)",
     units: "ፍሬ/ካርቶን",
     agents: "አከፋፋዮች",
-    save: "መዝግብ",
-    cancel: "ሰርዝ"
+    save: "አስቀምጥ",
+    cancel: "ሰርዝ",
+    logout: "ውጣ"
   }
 };
 
@@ -104,57 +161,201 @@ function t(key) {
   return i18n[currentLang][key] || key;
 }
 
-function formatMoney(num) {
+function fmt(num) {
   return Number(num || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
-// Initialize Firebase or fallback to Demo Data
+function addDaysToDateStr(dateStr, days) {
+  const base = dateStr ? new Date(dateStr + "T00:00:00") : new Date();
+  base.setDate(base.getDate() + Number(days || 15));
+  return base.toISOString().split("T")[0];
+}
+
+function getDaysRemaining(dueDateStr) {
+  if (!dueDateStr) return 999;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const due = new Date(dueDateStr + "T00:00:00");
+  return Math.round((due - today) / (1000 * 60 * 60 * 24));
+}
+
+function getDistributorCreditSummary(dist) {
+  const openDispatches = state.dispatches
+    .filter(d => d.distributorId === dist.id && Number(d.balanceDue || 0) > 0)
+    .sort((a, b) => (a.dueDateStr || a.dateStr || "").localeCompare(b.dueDateStr || b.dateStr || ""));
+
+  const earliestDueDate = openDispatches.length > 0
+    ? (openDispatches[0].dueDateStr || addDaysToDateStr(openDispatches[0].dateStr, settings.defaultCreditDays || 15))
+    : null;
+
+  const daysLeft = earliestDueDate ? getDaysRemaining(earliestDueDate) : null;
+  const isOverdue = Number(dist.currentBalance || 0) > 0 && daysLeft !== null && daysLeft < 0;
+  const isDueSoon = Number(dist.currentBalance || 0) > 0 && daysLeft !== null && daysLeft >= 0 && daysLeft <= 3;
+
+  return {
+    openInvoicesCount: openDispatches.length,
+    earliestDueDate,
+    daysLeft,
+    isOverdue,
+    isDueSoon
+  };
+}
+
+function getDistributorLedgerEntries(distributorId) {
+  const entries = [];
+
+  state.dispatches
+    .filter(d => d.distributorId === distributorId)
+    .forEach(d => {
+      const itemsText = (d.items || [{ productName: d.productName || "Item", qty: d.qty || 1 }])
+        .map(i => `${i.productName} (${i.qty})`)
+        .join(", ");
+      entries.push({
+        sortKey: d.dateStr || "",
+        dateStr: d.dateStr || "",
+        refCode: d.dispatchCode,
+        type: "Dispatch / Invoice",
+        details: itemsText,
+        debit: Number(d.totalAmount || 0),
+        credit: Number(d.paidAmount || 0)
+      });
+    });
+
+  state.returns
+    .filter(r => r.distributorId === distributorId)
+    .forEach(r => {
+      entries.push({
+        sortKey: r.dateStr || "",
+        dateStr: r.dateStr || "",
+        refCode: r.returnCode,
+        type: "Sales Return",
+        details: `${r.productName} (+${r.qty}) - ${r.reason || ""}`,
+        debit: 0,
+        credit: Number(r.creditValue || 0)
+      });
+    });
+
+  state.payments
+    .filter(p => p.partyId === distributorId || (p.partyType === "Distributor" && p.partyName === (state.distributors.find(x => x.id === distributorId)?.name)))
+    .forEach(p => {
+      entries.push({
+        sortKey: p.dateStr || "",
+        dateStr: p.dateStr || "",
+        refCode: p.paymentCode,
+        type: "Payment Collected",
+        details: `Method: ${p.method || "Cash"}`,
+        debit: 0,
+        credit: Number(p.amount || 0)
+      });
+    });
+
+  entries.sort((a, b) => a.sortKey.localeCompare(b.sortKey));
+
+  let runningBalance = 0;
+  return entries.map(e => {
+    runningBalance += (e.debit - e.credit);
+    return { ...e, runningBalance };
+  });
+}
+
+function getActiveFirebaseConfig() {
+  const custom = localStorage.getItem("hy_custom_firebase");
+  if (custom) {
+    try { return JSON.parse(custom); } catch (e) {}
+  }
+  return fileConfig;
+}
+
+// Initialize App & Firebase
 function initDataLayer() {
-  if (firebaseConfig.apiKey && firebaseConfig.apiKey !== "YOUR_API_KEY") {
+  const cfg = getActiveFirebaseConfig();
+  if (cfg && cfg.apiKey && cfg.apiKey !== "YOUR_API_KEY") {
     try {
-      const app = initializeApp(firebaseConfig);
+      const app = initializeApp(cfg);
       db = getFirestore(app);
+      auth = getAuth(app);
       isFirebaseConnected = true;
-      subscribeToCollections();
+
+      if (settings.requireLogin) {
+        onAuthStateChanged(auth, (user) => {
+          currentUser = user;
+          if (!user) {
+            showLoginScreen();
+          } else {
+            hideLoginScreen();
+            subscribeToCollections();
+          }
+        });
+      } else {
+        hideLoginScreen();
+        subscribeToCollections();
+      }
     } catch (err) {
-      console.error("Firebase init failed:", err);
+      console.error("Firebase init error:", err);
       loadDemoData();
     }
   } else {
-    loadDemoData();
+    if (settings.requireLogin && !sessionStorage.getItem("hy_demo_logged_in")) {
+      showLoginScreen();
+    } else {
+      hideLoginScreen();
+      loadDemoData();
+    }
   }
+  applyBranding();
   updateConnectionBadge();
 }
 
+function showLoginScreen() {
+  document.getElementById("loginOverlay").classList.remove("hidden");
+}
+function hideLoginScreen() {
+  document.getElementById("loginOverlay").classList.add("hidden");
+}
+
+window.handleLogin = async function(e) {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  const email = fd.get("email");
+  const password = fd.get("password");
+  const role = fd.get("role");
+  settings.userRole = role;
+  localStorage.setItem("hy_settings", JSON.stringify(settings));
+
+  if (isFirebaseConnected && auth) {
+    try {
+      await signInWithEmailAndPassword(auth, email, password);
+    } catch (err) {
+      alert("Login Failed: " + err.message);
+    }
+  } else {
+    sessionStorage.setItem("hy_demo_logged_in", "true");
+    hideLoginScreen();
+    loadDemoData();
+  }
+};
+
+window.handleLogout = async function() {
+  if (isFirebaseConnected && auth) {
+    await signOut(auth);
+  }
+  sessionStorage.removeItem("hy_demo_logged_in");
+  if (settings.requireLogin) showLoginScreen();
+  else alert("Signed out of current session.");
+};
+
 function subscribeToCollections() {
-  onSnapshot(query(collection(db, "suppliers"), orderBy("name")), (snap) => {
-    state.suppliers = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-    renderAll();
-  });
-  onSnapshot(query(collection(db, "products"), orderBy("name")), (snap) => {
-    state.products = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-    renderAll();
-  });
-  onSnapshot(query(collection(db, "distributors"), orderBy("name")), (snap) => {
-    state.distributors = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-    renderAll();
-  });
-  onSnapshot(query(collection(db, "stock_entries"), orderBy("createdAt", "desc")), (snap) => {
-    state.stockEntries = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-    renderAll();
-  });
-  onSnapshot(query(collection(db, "dispatches"), orderBy("createdAt", "desc")), (snap) => {
-    state.dispatches = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-    renderAll();
-  });
-  onSnapshot(query(collection(db, "payments"), orderBy("createdAt", "desc")), (snap) => {
-    state.payments = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-    renderAll();
-  });
+  onSnapshot(query(collection(db, "suppliers"), orderBy("name")), s => { state.suppliers = s.docs.map(d => ({ id: d.id, ...d.data() })); renderAll(); });
+  onSnapshot(query(collection(db, "products"), orderBy("name")), s => { state.products = s.docs.map(d => ({ id: d.id, ...d.data() })); renderAll(); });
+  onSnapshot(query(collection(db, "distributors"), orderBy("name")), s => { state.distributors = s.docs.map(d => ({ id: d.id, ...d.data() })); renderAll(); });
+  onSnapshot(query(collection(db, "stock_entries"), orderBy("createdAt", "desc")), s => { state.stockEntries = s.docs.map(d => ({ id: d.id, ...d.data() })); renderAll(); });
+  onSnapshot(query(collection(db, "dispatches"), orderBy("createdAt", "desc")), s => { state.dispatches = s.docs.map(d => ({ id: d.id, ...d.data() })); renderAll(); });
+  onSnapshot(query(collection(db, "returns"), orderBy("createdAt", "desc")), s => { state.returns = s.docs.map(d => ({ id: d.id, ...d.data() })); renderAll(); });
+  onSnapshot(query(collection(db, "payments"), orderBy("createdAt", "desc")), s => { state.payments = s.docs.map(d => ({ id: d.id, ...d.data() })); renderAll(); });
 }
 
 function loadDemoData() {
-  const saved = localStorage.getItem("hy_demo_state");
+  const saved = localStorage.getItem("hy_demo_state_v5");
   if (saved) {
     Object.assign(state, JSON.parse(saved));
     renderAll();
@@ -166,20 +367,48 @@ function loadDemoData() {
   ];
   state.products = [
     { id: "prod1", name: "OPC Cement (50kg)", sku: "CEM-01", costPrice: 1150, unitPrice: 1300, stockQty: 1200 },
-    { id: "prod2", name: "Rebar Steel 12mm", sku: "STL-12", costPrice: 920, unitPrice: 1050, stockQty: 850 }
+    { id: "prod2", name: "Rebar Steel 12mm", sku: "STL-12", costPrice: 920, unitPrice: 1050, stockQty: 85 }
   ];
   state.distributors = [
     { id: "dist1", name: "Addis East Distributor", phone: "0912345678", zone: "Bole / CMC", creditLimit: 500000, currentBalance: 120000 },
-    { id: "dist2", name: "Mercato Wholesale PLC", phone: "0913987654", zone: "Addis Ketema", creditLimit: 800000, currentBalance: 0 }
+    { id: "dist2", name: "Mercato Wholesale PLC", phone: "0913987654", zone: "Addis Ketema", creditLimit: 800000, currentBalance: 45000 }
   ];
   state.dispatches = [
-    { id: "disp1", dispatchCode: "DISP-1001", distributorId: "dist1", distributorName: "Addis East Distributor", productName: "OPC Cement (50kg)", qty: 200, totalAmount: 260000, paidAmount: 140000, balanceDue: 120000, status: "Delivered", dateStr: "2026-12-11" }
+    {
+      id: "disp1",
+      dispatchCode: "DISP-1001",
+      distributorId: "dist1",
+      distributorName: "Addis East Distributor",
+      items: [{ productId: "prod1", productName: "OPC Cement (50kg)", qty: 200, unitPrice: 1300, costPrice: 1150, subtotal: 260000 }],
+      totalAmount: 260000,
+      totalCost: 230000,
+      paidAmount: 140000,
+      balanceDue: 120000,
+      status: "Delivered",
+      dateStr: "2026-11-15",
+      dueDateStr: "2026-11-30"
+    },
+    {
+      id: "disp2",
+      dispatchCode: "DISP-1002",
+      distributorId: "dist2",
+      distributorName: "Mercato Wholesale PLC",
+      items: [{ productId: "prod2", productName: "Rebar Steel 12mm", qty: 100, unitPrice: 1050, costPrice: 920, subtotal: 105000 }],
+      totalAmount: 105000,
+      totalCost: 92000,
+      paidAmount: 60000,
+      balanceDue: 45000,
+      status: "Delivered",
+      dateStr: "2026-12-10",
+      dueDateStr: "2026-12-25"
+    }
   ];
   state.stockEntries = [
     { id: "stk1", entryCode: "STK-501", supplierName: "Mugher Cement Factory", productName: "OPC Cement (50kg)", qty: 500, totalCost: 575000, paidAmount: 425000, dateStr: "2026-12-10" }
   ];
+  state.returns = [];
   state.payments = [
-    { id: "pay1", paymentCode: "PAY-301", partyType: "Distributor", partyName: "Addis East Distributor", amount: 140000, method: "Bank Transfer", dateStr: "2026-12-11" }
+    { id: "pay1", paymentCode: "PAY-301", partyType: "Distributor", partyId: "dist1", partyName: "Addis East Distributor", amount: 140000, method: "Bank Transfer", dateStr: "2026-12-11" }
   ];
   saveDemo();
   renderAll();
@@ -187,7 +416,18 @@ function loadDemoData() {
 
 function saveDemo() {
   if (!isFirebaseConnected) {
-    localStorage.setItem("hy_demo_state", JSON.stringify(state));
+    localStorage.setItem("hy_demo_state_v5", JSON.stringify(state));
+  }
+}
+
+function applyBranding() {
+  document.querySelectorAll(".brand-title-text").forEach(el => el.textContent = settings.companyName);
+  const logoContainer = document.getElementById("brandLogoBox");
+  const mobileLogo = document.getElementById("mobileLogoBox");
+  if (settings.logoBase64) {
+    const imgTag = `<img src="${settings.logoBase64}" alt="Logo" class="w-full h-full object-cover rounded-[10px]" />`;
+    if (logoContainer) logoContainer.innerHTML = imgTag;
+    if (mobileLogo) mobileLogo.innerHTML = imgTag;
   }
 }
 
@@ -203,7 +443,6 @@ function updateConnectionBadge() {
   }
 }
 
-// Language Switcher
 window.setLanguage = function(lang) {
   currentLang = lang;
   localStorage.setItem("hy_lang", lang);
@@ -212,65 +451,305 @@ window.setLanguage = function(lang) {
   renderAll();
 };
 
-// Navigation Switcher
 window.switchTab = function(tab) {
   currentTab = tab;
-  document.querySelectorAll(".nav-item").forEach(el => {
-    el.classList.toggle("active", el.dataset.tab === tab);
-  });
-  document.querySelectorAll(".mobile-nav-item").forEach(el => {
-    el.classList.toggle("active", el.dataset.tab === tab);
-  });
+  document.querySelectorAll(".nav-item").forEach(el => el.classList.toggle("active", el.dataset.tab === tab));
+  document.querySelectorAll(".mobile-nav-item").forEach(el => el.classList.toggle("active", el.dataset.tab === tab));
   renderMainContent();
 };
 
+window.updateFilters = function() {
+  searchQuery = (document.getElementById("searchInput")?.value || "").toLowerCase();
+  filterDateFrom = document.getElementById("dateFromInput")?.value || "";
+  filterDateTo = document.getElementById("dateToInput")?.value || "";
+  filterStatus = document.getElementById("statusFilterInput")?.value || "ALL";
+  renderMainContent();
+};
+
+window.setCreditFilterMode = function(mode) {
+  creditFilterMode = mode;
+  renderMainContent();
+};
+
+window.updateReportDates = function() {
+  reportDateFrom = document.getElementById("reportFromInput")?.value || "";
+  reportDateTo = document.getElementById("reportToInput")?.value || "";
+  renderMainContent();
+};
+
+window.openDistributorStatement = function(distributorId) {
+  selectedStatementDistributorId = distributorId;
+  const dist = state.distributors.find(d => d.id === distributorId);
+  if (!dist) return;
+  const ledger = getDistributorLedgerEntries(distributorId);
+  const modal = document.getElementById("modalOverlay");
+  const body = document.getElementById("modalContent");
+  modal.classList.remove("hidden");
+
+  body.innerHTML = `
+    <div id="printArea" class="text-slate-900">
+      <div class="flex justify-between items-start border-b-2 border-slate-800 pb-3 mb-4">
+        <div>
+          <h2 class="text-lg font-extrabold">${settings.companyName}</h2>
+          <p class="text-xs text-slate-500">${settings.companyAddress} • ${settings.companyPhone}</p>
+        </div>
+        <div class="text-right">
+          <span class="px-2.5 py-1 bg-yellow-400 text-slate-900 font-bold text-xs rounded">STATEMENT OF ACCOUNT</span>
+          <p class="text-xs text-slate-500 mt-1">Generated: ${new Date().toISOString().split("T")[0]}</p>
+        </div>
+      </div>
+
+      <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 mb-4 flex flex-wrap justify-between gap-2 text-xs">
+        <div>
+          <p class="font-bold text-sm text-slate-900">${dist.name}</p>
+          <p class="text-slate-600">${dist.zone} • ${dist.phone}</p>
+        </div>
+        <div class="text-right">
+          <p class="text-slate-500">Credit Limit: <strong>${settings.currency} ${fmt(dist.creditLimit)}</strong></p>
+          <p class="text-rose-600 font-bold text-sm">Current Balance Due: ${settings.currency} ${fmt(dist.currentBalance)}</p>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs border-collapse">
+          <thead>
+            <tr class="border-y border-slate-300 bg-slate-100">
+              <th class="py-2 px-2">Date</th>
+              <th class="py-2 px-2">Ref</th>
+              <th class="py-2 px-2">Type / Details</th>
+              <th class="py-2 px-2 text-right">Billed (+)</th>
+              <th class="py-2 px-2 text-right">Paid/Ret (-)</th>
+              <th class="py-2 px-2 text-right">Balance</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-200">
+            ${ledger.length === 0 ? `<tr><td colspan="6" class="py-4 text-center text-slate-400">No ledger transactions found.</td></tr>` : ledger.map(row => `
+              <tr>
+                <td class="py-2 px-2 font-mono">${row.dateStr || "-"}</td>
+                <td class="py-2 px-2 font-mono font-bold">${row.refCode}</td>
+                <td class="py-2 px-2"><span class="font-semibold block">${row.type}</span><span class="text-slate-500">${row.details}</span></td>
+                <td class="py-2 px-2 text-right font-medium">${row.debit > 0 ? fmt(row.debit) : "-"}</td>
+                <td class="py-2 px-2 text-right text-emerald-700 font-medium">${row.credit > 0 ? fmt(row.credit) : "-"}</td>
+                <td class="py-2 px-2 text-right font-bold ${row.runningBalance > 0 ? 'text-rose-600' : 'text-slate-800'}">${fmt(row.runningBalance)}</td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="flex justify-end gap-2 mt-5 no-print">
+      <button onclick="closeModal()" class="px-4 py-2 rounded-lg border border-slate-300 text-xs">${t("cancel")}</button>
+      <button onclick="window.print()" class="gold-btn px-4 py-2 rounded-lg text-xs">🖨️ ${t("printReceipt")}</button>
+    </div>
+  `;
+};
+
+// Export CSV Helper
+window.exportToCSV = function(type) {
+  let rows = [];
+  if (type === "dispatches") {
+    rows.push(["Dispatch ID", "Date", "Due Date", "Distributor", "Items", "Total Amount", "Paid Amount", "Balance Due", "Status"]);
+    state.dispatches.forEach(d => {
+      const itemSummary = (d.items || [{ productName: d.productName, qty: d.qty }]).map(i => `${i.productName} x${i.qty}`).join("; ");
+      rows.push([d.dispatchCode, d.dateStr, d.dueDateStr || "", d.distributorName, itemSummary, d.totalAmount, d.paidAmount, d.balanceDue, d.status]);
+    });
+  } else if (type === "credit") {
+    rows.push(["Distributor", "Phone", "Zone", "Credit Limit", "Current Credit Due", "Available Credit", "Earliest Due Date", "Aging Status"]);
+    state.distributors.forEach(d => {
+      const avail = Math.max(0, Number(d.creditLimit || 0) - Number(d.currentBalance || 0));
+      const cInfo = getDistributorCreditSummary(d);
+      const aging = Number(d.currentBalance || 0) <= 0
+        ? "Clear"
+        : cInfo.isOverdue
+          ? `Overdue (${Math.abs(cInfo.daysLeft)}d)`
+          : cInfo.earliestDueDate
+            ? `Due in ${cInfo.daysLeft}d`
+            : "Active";
+      rows.push([d.name, d.phone, d.zone, d.creditLimit, d.currentBalance, avail, cInfo.earliestDueDate || "-", aging]);
+    });
+  } else if (type === "statement" && selectedStatementDistributorId) {
+    const dist = state.distributors.find(d => d.id === selectedStatementDistributorId);
+    const ledger = getDistributorLedgerEntries(selectedStatementDistributorId);
+    rows.push(["Distributor", dist ? dist.name : "", "Current Balance", dist ? dist.currentBalance : 0]);
+    rows.push(["Date", "Ref", "Type", "Details", "Billed", "Paid / Return", "Running Balance"]);
+    ledger.forEach(r => rows.push([r.dateStr, r.refCode, r.type, r.details, r.debit, r.credit, r.runningBalance]));
+  } else if (type === "distributors") {
+    rows.push(["Distributor", "Phone", "Zone", "Credit Limit", "Current Balance"]);
+    state.distributors.forEach(d => rows.push([d.name, d.phone, d.zone, d.creditLimit, d.currentBalance]));
+  } else if (type === "products") {
+    rows.push(["SKU", "Product", "Cost Price", "Selling Price", "Stock Qty", "Stock Cost Value"]);
+    state.products.forEach(p => rows.push([p.sku, p.name, p.costPrice, p.unitPrice, p.stockQty, Number(p.costPrice || 0) * Number(p.stockQty || 0)]));
+  }
+  const csvContent = "data:text/csv;charset=utf-8,﻿" + rows.map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("
+");
+  const link = document.createElement("a");
+  link.setAttribute("href", encodeURI(csvContent));
+  link.setAttribute("download", `HY_${type}_${new Date().toISOString().split("T")[0]}.csv`);
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+};
+
+// Printable Receipt Modal
+window.printDispatchReceipt = function(dispatchId) {
+  const d = state.dispatches.find(x => x.id === dispatchId);
+  if (!d) return;
+  const items = d.items || [{ productName: d.productName, qty: d.qty, unitPrice: d.totalAmount / (d.qty || 1), subtotal: d.totalAmount }];
+  const modal = document.getElementById("modalOverlay");
+  const body = document.getElementById("modalContent");
+  modal.classList.remove("hidden");
+  body.innerHTML = `
+    <div id="printArea" class="text-slate-900">
+      <div class="flex justify-between items-start border-b-2 border-slate-800 pb-4 mb-4">
+        <div>
+          <h2 class="text-xl font-extrabold">${settings.companyName}</h2>
+          <p class="text-xs text-slate-600">${settings.companyAddress} • ${settings.companyPhone}</p>
+        </div>
+        <div class="text-right">
+          <span class="px-2.5 py-1 bg-yellow-400 text-slate-900 font-bold text-xs rounded">DELIVERY NOTE / INVOICE</span>
+          <p class="font-mono text-sm font-bold mt-1">${d.dispatchCode}</p>
+          <p class="text-xs text-slate-500">Date: ${d.dateStr}${d.dueDateStr ? ` • Due: ${d.dueDateStr}` : ""}</p>
+        </div>
+      </div>
+      <div class="mb-4 text-sm">
+        <p><span class="text-slate-500">Distributor / ደንበኛ:</span> <strong>${d.distributorName}</strong></p>
+        <p><span class="text-slate-500">Status / ሁኔታ:</span> <strong>${d.status}</strong></p>
+      </div>
+      <table class="w-full text-left text-xs border-collapse mb-4">
+        <thead>
+          <tr class="border-y border-slate-300 bg-slate-100">
+            <th class="py-2 px-2">Item / ዕቃ</th>
+            <th class="py-2 px-2 text-right">Qty / ብዛት</th>
+            <th class="py-2 px-2 text-right">Unit Price</th>
+            <th class="py-2 px-2 text-right">Subtotal</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-200">
+          ${items.map(i => `
+            <tr>
+              <td class="py-2 px-2 font-medium">${i.productName}</td>
+              <td class="py-2 px-2 text-right">${i.qty}</td>
+              <td class="py-2 px-2 text-right">${fmt(i.unitPrice)}</td>
+              <td class="py-2 px-2 text-right font-semibold">${fmt(i.subtotal)}</td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+      <div class="border-t border-slate-300 pt-3 text-sm space-y-1 text-right">
+        <p>Total / ጠቅላላ: <strong>${settings.currency} ${fmt(d.totalAmount)}</strong></p>
+        <p class="text-emerald-700">Paid / የተከፈለ: <strong>${settings.currency} ${fmt(d.paidAmount)}</strong></p>
+        <p class="text-rose-600 text-base">Balance Due / ቀሪ ዕዳ: <strong>${settings.currency} ${fmt(d.balanceDue)}</strong></p>
+      </div>
+      <div class="mt-8 pt-4 border-t border-dashed border-slate-300 flex justify-between text-xs text-slate-500">
+        <span>Prepared By: __________________</span>
+        <span>Received By: __________________</span>
+      </div>
+    </div>
+    <div class="flex justify-end gap-2 mt-5 no-print">
+      <button onclick="closeModal()" class="px-4 py-2 rounded-lg border border-slate-300 text-xs">${t("cancel")}</button>
+      <button onclick="window.print()" class="gold-btn px-4 py-2 rounded-lg text-xs">🖨️ ${t("printReceipt")}</button>
+    </div>
+  `;
+};
+
 function renderAll() {
-  // Update static labels
   document.querySelectorAll("[data-i18n]").forEach(el => {
     el.textContent = t(el.dataset.i18n);
   });
+  applyBranding();
   updateConnectionBadge();
+
+  const lowItems = state.products.filter(p => Number(p.stockQty) <= Number(settings.lowStockThreshold));
+  const overdueDistributors = state.distributors.filter(d => getDistributorCreditSummary(d).isOverdue);
+  const totalAlertCount = lowItems.length + overdueDistributors.length;
+
+  const bellCount = document.getElementById("lowStockBadge");
+  if (bellCount) {
+    bellCount.textContent = totalAlertCount;
+    bellCount.classList.toggle("hidden", totalAlertCount === 0);
+  }
+
   renderMainContent();
 }
+
+window.toggleAlertPopover = function() {
+  const pop = document.getElementById("alertPopover");
+  const list = document.getElementById("alertPopoverList");
+  pop.classList.toggle("hidden");
+  const lowItems = state.products.filter(p => Number(p.stockQty) <= Number(settings.lowStockThreshold));
+  const overdueDists = state.distributors.filter(d => getDistributorCreditSummary(d).isOverdue);
+
+  let html = "";
+  if (overdueDists.length > 0) {
+    html += `<p class="text-[11px] font-bold text-rose-700 mt-1 mb-1">Overdue Credit (${overdueDists.length})</p>`;
+    html += overdueDists.map(d => {
+      const info = getDistributorCreditSummary(d);
+      return `
+        <div class="py-1.5 border-b border-slate-100 flex justify-between items-center text-xs">
+          <span class="font-semibold text-slate-800 truncate pr-2">${d.name}</span>
+          <span class="px-2 py-0.5 rounded bg-rose-100 text-rose-700 font-bold shrink-0">${Math.abs(info.daysLeft)}d late</span>
+        </div>
+      `;
+    }).join("");
+  }
+
+  if (lowItems.length > 0) {
+    html += `<p class="text-[11px] font-bold text-amber-800 mt-2 mb-1">Low Stock (${lowItems.length})</p>`;
+    html += lowItems.map(p => `
+      <div class="py-1.5 border-b border-slate-100 last:border-0 flex justify-between items-center text-xs">
+        <span class="font-semibold text-slate-800 truncate pr-2">${p.name}</span>
+        <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-bold shrink-0">${p.stockQty} left</span>
+      </div>
+    `).join("");
+  }
+
+  if (!html) {
+    html = `<p class="text-xs text-slate-500 py-2">${t("noAlerts")}</p>`;
+  }
+  list.innerHTML = html;
+};
 
 function renderMainContent() {
   const container = document.getElementById("mainView");
   if (!container) return;
 
   const totalSales = state.dispatches.reduce((sum, d) => sum + Number(d.totalAmount || 0), 0);
+  const totalCostOfSales = state.dispatches.reduce((sum, d) => sum + Number(d.totalCost || 0), 0);
+  const grossProfit = totalSales - totalCostOfSales;
   const totalStockUnits = state.products.reduce((sum, p) => sum + Number(p.stockQty || 0), 0);
   const unpaidCredit = state.distributors.reduce((sum, d) => sum + Number(d.currentBalance || 0), 0);
-  const activeDistCount = state.distributors.length;
+  const isAdmin = settings.userRole === "Admin";
 
   if (currentTab === "dashboard") {
     container.innerHTML = `
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <div class="silver-card p-5">
           <p class="text-xs font-medium text-slate-500 uppercase">${t("totalSales")}</p>
-          <p class="text-2xl font-bold text-slate-900 mt-2">${t("currency")} ${formatMoney(totalSales)}</p>
-          <span class="inline-block mt-2 text-xs font-medium text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded">Live Sync</span>
+          <p class="text-2xl font-bold text-slate-900 mt-2">${settings.currency} ${fmt(totalSales)}</p>
+          ${isAdmin ? `<p class="text-xs font-semibold text-emerald-600 mt-1.5">${t("grossProfit")}: ${settings.currency} ${fmt(grossProfit)}</p>` : ""}
         </div>
         <div class="silver-card p-5">
           <p class="text-xs font-medium text-slate-500 uppercase">${t("availableStock")}</p>
           <p class="text-2xl font-bold text-slate-900 mt-2">${totalStockUnits.toLocaleString()} ${t("units")}</p>
-          <span class="inline-block mt-2 text-xs font-medium text-amber-700 bg-yellow-100 px-2 py-0.5 rounded">${state.products.length} SKUs</span>
+          <span class="inline-block mt-1.5 text-xs font-medium text-amber-800 bg-yellow-100 px-2 py-0.5 rounded">${state.products.length} SKUs</span>
         </div>
         <div class="silver-card p-5">
           <p class="text-xs font-medium text-slate-500 uppercase">${t("unpaidCredit")}</p>
-          <p class="text-2xl font-bold text-rose-600 mt-2">${t("currency")} ${formatMoney(unpaidCredit)}</p>
-          <span class="inline-block mt-2 text-xs font-medium text-rose-700 bg-rose-50 px-2 py-0.5 rounded">Receivables</span>
+          <p class="text-2xl font-bold text-rose-600 mt-2">${settings.currency} ${fmt(unpaidCredit)}</p>
+          <span class="inline-block mt-1.5 text-xs font-medium text-rose-700 bg-rose-50 px-2 py-0.5 rounded">Receivables</span>
         </div>
         <div class="silver-card p-5">
           <p class="text-xs font-medium text-slate-500 uppercase">${t("activeDistributors")}</p>
-          <p class="text-2xl font-bold text-slate-900 mt-2">${activeDistCount} ${t("agents")}</p>
-          <span class="inline-block mt-2 text-xs font-medium text-slate-600 bg-slate-100 px-2 py-0.5 rounded">Active Network</span>
+          <p class="text-2xl font-bold text-slate-900 mt-2">${state.distributors.length} ${t("agents")}</p>
+          <span class="inline-block mt-1.5 text-xs font-medium text-slate-600 bg-slate-100 px-2 py-0.5 rounded">Role: ${settings.userRole}</span>
         </div>
       </div>
 
       <div class="silver-card p-5">
         <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
           <h2 class="text-base font-bold text-slate-900">${t("recentDispatches")}</h2>
-          <div class="flex gap-2">
+          <div class="flex flex-wrap gap-2">
+            <button onclick="exportToCSV('dispatches')" class="px-3 py-2 rounded-lg text-xs font-semibold border border-slate-300 bg-white hover:bg-slate-50">📥 ${t("exportCsv")}</button>
             <button onclick="openModal('stockIn')" class="px-3 py-2 rounded-lg text-xs font-semibold border border-slate-300 bg-white hover:bg-slate-50">${t("newStockIn")}</button>
             <button onclick="openModal('dispatch')" class="gold-btn px-3.5 py-2 rounded-lg text-xs">${t("newDispatch")}</button>
           </div>
@@ -279,25 +758,29 @@ function renderMainContent() {
           <table class="w-full text-left border-collapse text-sm">
             <thead>
               <tr class="border-b border-slate-200 text-slate-500 text-xs uppercase">
-                <th class="py-3 px-2">ID</th>
+                <th class="py-3 px-2">ID / Date</th>
                 <th class="py-3 px-2">Distributor</th>
-                <th class="py-3 px-2">Item & Qty</th>
+                <th class="py-3 px-2">Items</th>
                 <th class="py-3 px-2">Total</th>
-                <th class="py-3 px-2">Balance Due</th>
-                <th class="py-3 px-2">Status</th>
+                <th class="py-3 px-2">Balance</th>
+                <th class="py-3 px-2 text-right">Receipt</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
-              ${state.dispatches.map(d => `
+              ${state.dispatches.slice(0, 10).map(d => {
+                const itemsText = (d.items || [{ productName: d.productName, qty: d.qty }]).map(i => `${i.productName} (${i.qty})`).join(", ");
+                return `
                 <tr class="hover:bg-slate-50">
-                  <td class="py-3 px-2 font-mono text-xs font-semibold">${d.dispatchCode}</td>
+                  <td class="py-3 px-2"><span class="font-mono text-xs font-bold block">${d.dispatchCode}</span><span class="text-[11px] text-slate-400">${d.dateStr || ""}</span></td>
                   <td class="py-3 px-2 font-medium">${d.distributorName}</td>
-                  <td class="py-3 px-2 text-slate-600">${d.productName} (${d.qty})</td>
-                  <td class="py-3 px-2 font-semibold">${formatMoney(d.totalAmount)}</td>
-                  <td class="py-3 px-2 font-semibold ${d.balanceDue > 0 ? 'text-rose-600' : 'text-emerald-600'}">${formatMoney(d.balanceDue)}</td>
-                  <td class="py-3 px-2"><span class="px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800">${d.status}</span></td>
-                </tr>
-              `).join("")}
+                  <td class="py-3 px-2 text-slate-600 text-xs max-w-xs">${itemsText}</td>
+                  <td class="py-3 px-2 font-semibold">${fmt(d.totalAmount)}</td>
+                  <td class="py-3 px-2 font-semibold ${d.balanceDue > 0 ? 'text-rose-600' : 'text-emerald-600'}">${fmt(d.balanceDue)}</td>
+                  <td class="py-3 px-2 text-right">
+                    <button onclick="printDispatchReceipt('${d.id}')" class="px-2.5 py-1 rounded border border-slate-300 text-xs hover:bg-yellow-50">🖨️ PDF</button>
+                  </td>
+                </tr>`;
+              }).join("")}
             </tbody>
           </table>
         </div>
@@ -321,12 +804,11 @@ function renderMainContent() {
             </div>
             <div class="text-right">
               <p class="text-xs text-slate-500">Payable Balance</p>
-              <p class="font-bold text-sm ${s.balanceOwed > 0 ? 'text-rose-600' : 'text-emerald-600'}">${t("currency")} ${formatMoney(s.balanceOwed)}</p>
+              <p class="font-bold text-sm ${s.balanceOwed > 0 ? 'text-rose-600' : 'text-emerald-600'}">${settings.currency} ${fmt(s.balanceOwed)}</p>
             </div>
           </div>
         `).join("")}
       </div>
-
       <div class="silver-card p-5">
         <h3 class="text-base font-bold mb-3">${t("stockInHistory")}</h3>
         <div class="overflow-x-auto">
@@ -347,7 +829,7 @@ function renderMainContent() {
                   <td class="py-2.5 px-2 font-medium">${e.supplierName}</td>
                   <td class="py-2.5 px-2">${e.productName}</td>
                   <td class="py-2.5 px-2 font-semibold text-emerald-700">+${e.qty}</td>
-                  <td class="py-2.5 px-2">${formatMoney(e.totalCost)}</td>
+                  <td class="py-2.5 px-2">${fmt(e.totalCost)}</td>
                 </tr>
               `).join("")}
             </tbody>
@@ -357,9 +839,12 @@ function renderMainContent() {
     `;
   } else if (currentTab === "products") {
     container.innerHTML = `
-      <div class="flex items-center justify-between mb-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
         <h2 class="text-lg font-bold">${t("inventoryList")}</h2>
-        <button onclick="openModal('product')" class="gold-btn px-4 py-2 rounded-lg text-xs">${t("addProduct")}</button>
+        <div class="flex gap-2">
+          <button onclick="exportToCSV('products')" class="px-3 py-2 rounded-lg text-xs font-semibold border border-slate-300 bg-white">📥 ${t("exportCsv")}</button>
+          <button onclick="openModal('product')" class="gold-btn px-4 py-2 rounded-lg text-xs">${t("addProduct")}</button>
+        </div>
       </div>
       <div class="silver-card overflow-x-auto p-4">
         <table class="w-full text-left text-sm">
@@ -367,7 +852,7 @@ function renderMainContent() {
             <tr class="border-b border-slate-200 text-slate-500 text-xs uppercase">
               <th class="py-3 px-2">SKU</th>
               <th class="py-3 px-2">Product Name</th>
-              <th class="py-3 px-2">Cost Price</th>
+              ${isAdmin ? `<th class="py-3 px-2">Cost Price</th>` : ""}
               <th class="py-3 px-2">Selling Price</th>
               <th class="py-3 px-2">In Stock</th>
             </tr>
@@ -377,9 +862,9 @@ function renderMainContent() {
               <tr>
                 <td class="py-3 px-2 font-mono text-xs">${p.sku}</td>
                 <td class="py-3 px-2 font-semibold">${p.name}</td>
-                <td class="py-3 px-2 text-slate-600">${formatMoney(p.costPrice)}</td>
-                <td class="py-3 px-2 font-semibold">${formatMoney(p.unitPrice)}</td>
-                <td class="py-3 px-2"><span class="px-2.5 py-1 rounded-full text-xs font-bold ${p.stockQty < 100 ? 'bg-rose-100 text-rose-700' : 'bg-yellow-100 text-amber-900'}">${p.stockQty} ${t("units")}</span></td>
+                ${isAdmin ? `<td class="py-3 px-2 text-slate-600">${fmt(p.costPrice)}</td>` : ""}
+                <td class="py-3 px-2 font-semibold">${fmt(p.unitPrice)}</td>
+                <td class="py-3 px-2"><span class="px-2.5 py-1 rounded-full text-xs font-bold ${p.stockQty <= settings.lowStockThreshold ? 'bg-rose-100 text-rose-700' : 'bg-yellow-100 text-amber-900'}">${p.stockQty} ${t("units")}</span></td>
               </tr>
             `).join("")}
           </tbody>
@@ -388,65 +873,239 @@ function renderMainContent() {
     `;
   } else if (currentTab === "distributors") {
     container.innerHTML = `
-      <div class="flex items-center justify-between mb-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
         <h2 class="text-lg font-bold">${t("distributorList")}</h2>
-        <button onclick="openModal('distributor')" class="gold-btn px-4 py-2 rounded-lg text-xs">${t("addDistributor")}</button>
+        <div class="flex gap-2">
+          <button onclick="exportToCSV('distributors')" class="px-3 py-2 rounded-lg text-xs font-semibold border border-slate-300 bg-white">📥 ${t("exportCsv")}</button>
+          <button onclick="openModal('distributor')" class="gold-btn px-4 py-2 rounded-lg text-xs">${t("addDistributor")}</button>
+        </div>
       </div>
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        ${state.distributors.map(d => `
-          <div class="silver-card p-5">
-            <div class="flex justify-between items-start">
-              <div>
-                <h3 class="font-bold text-slate-900">${d.name}</h3>
-                <p class="text-xs text-slate-500 mt-0.5">${d.zone} • ${d.phone}</p>
+        ${state.distributors.map(d => {
+          const pct = d.creditLimit > 0 ? Math.min(100, Math.round((d.currentBalance / d.creditLimit) * 100)) : 0;
+          return `
+          <div class="silver-card p-5 flex flex-col justify-between">
+            <div>
+              <div class="flex justify-between items-start">
+                <div>
+                  <h3 class="font-bold text-slate-900">${d.name}</h3>
+                  <p class="text-xs text-slate-500 mt-0.5">${d.zone} • ${d.phone}</p>
+                </div>
+                <span class="px-2 py-0.5 rounded text-xs font-semibold ${pct >= 90 ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-800'}">${pct}% Credit Used</span>
               </div>
-              <span class="px-2 py-0.5 rounded text-xs font-semibold bg-emerald-100 text-emerald-800">Active</span>
+              <div class="w-full bg-slate-100 h-1.5 rounded-full mt-3 overflow-hidden">
+                <div class="h-full ${pct >= 90 ? 'bg-rose-500' : 'bg-yellow-400'}" style="width: ${pct}%"></div>
+              </div>
+              <div class="mt-3 pt-3 border-t border-slate-100 flex justify-between text-xs">
+                <div>
+                  <span class="text-slate-500 block">Credit Limit</span>
+                  <span class="font-semibold text-slate-800">${fmt(d.creditLimit)}</span>
+                </div>
+                <div class="text-right">
+                  <span class="text-slate-500 block">Current Balance</span>
+                  <span class="font-bold ${d.currentBalance > 0 ? 'text-rose-600' : 'text-emerald-600'}">${fmt(d.currentBalance)}</span>
+                </div>
+              </div>
             </div>
-            <div class="mt-4 pt-3 border-t border-slate-100 flex justify-between text-xs">
-              <div>
-                <span class="text-slate-500 block">Credit Limit</span>
-                <span class="font-semibold text-slate-800">${formatMoney(d.creditLimit)}</span>
-              </div>
-              <div class="text-right">
-                <span class="text-slate-500 block">Current Balance</span>
-                <span class="font-bold ${d.currentBalance > 0 ? 'text-rose-600' : 'text-emerald-600'}">${formatMoney(d.currentBalance)}</span>
-              </div>
+            <div class="mt-4 pt-2 border-t border-slate-100 flex justify-end">
+              <button onclick="openDistributorStatement('${d.id}')" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold hover:bg-yellow-50">📄 Statement</button>
             </div>
-          </div>
-        `).join("")}
+          </div>`;
+        }).join("")}
       </div>
     `;
   } else if (currentTab === "dispatch") {
+    const filtered = state.dispatches.filter(d => {
+      const matchText = !searchQuery || d.distributorName.toLowerCase().includes(searchQuery) || d.dispatchCode.toLowerCase().includes(searchQuery);
+      const matchFrom = !filterDateFrom || (d.dateStr && d.dateStr >= filterDateFrom);
+      const matchTo = !filterDateTo || (d.dateStr && d.dateStr <= filterDateTo);
+      const matchStatus = filterStatus === "ALL" || (filterStatus === "UNPAID" && d.balanceDue > 0) || (filterStatus === "PAID" && d.balanceDue <= 0);
+      return matchText && matchFrom && matchTo && matchStatus;
+    });
+
+    container.innerHTML = `
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <h2 class="text-lg font-bold">${t("recentDispatches")}</h2>
+        <div class="flex gap-2">
+          <button onclick="exportToCSV('dispatches')" class="px-3 py-2 rounded-lg text-xs font-semibold border border-slate-300 bg-white">📥 ${t("exportCsv")}</button>
+          <button onclick="openModal('dispatch')" class="gold-btn px-4 py-2 rounded-lg text-xs">${t("newDispatch")}</button>
+        </div>
+      </div>
+
+      <div class="silver-card p-3.5 mb-4 grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+        <input id="searchInput" oninput="updateFilters()" value="${searchQuery}" placeholder="Search distributor or ID..." class="p-2 border border-slate-300 rounded-lg text-xs" />
+        <input id="dateFromInput" onchange="updateFilters()" value="${filterDateFrom}" type="date" class="p-2 border border-slate-300 rounded-lg text-xs" />
+        <input id="dateToInput" onchange="updateFilters()" value="${filterDateTo}" type="date" class="p-2 border border-slate-300 rounded-lg text-xs" />
+        <select id="statusFilterInput" onchange="updateFilters()" class="p-2 border border-slate-300 rounded-lg text-xs">
+          <option value="ALL" ${filterStatus === "ALL" ? "selected" : ""}>All Balances</option>
+          <option value="UNPAID" ${filterStatus === "UNPAID" ? "selected" : ""}>Unpaid / Credit Due</option>
+          <option value="PAID" ${filterStatus === "PAID" ? "selected" : ""}>Fully Paid</option>
+        </select>
+      </div>
+
+      <div class="silver-card overflow-x-auto p-4">
+        <table class="w-full text-left text-sm">
+          <thead>
+            <tr class="border-b border-slate-200 text-slate-500 text-xs uppercase">
+              <th class="py-3 px-2">ID / Date</th>
+              <th class="py-3 px-2">Distributor</th>
+              <th class="py-3 px-2">Items</th>
+              <th class="py-3 px-2">Total</th>
+              <th class="py-3 px-2">Paid</th>
+              <th class="py-3 px-2">Balance</th>
+              <th class="py-3 px-2 text-right">Action</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            ${filtered.map(d => {
+              const itemsText = (d.items || [{ productName: d.productName, qty: d.qty }]).map(i => `${i.productName} (${i.qty})`).join(", ");
+              return `
+              <tr>
+                <td class="py-3 px-2"><span class="font-mono text-xs font-bold block">${d.dispatchCode}</span><span class="text-[11px] text-slate-400">${d.dateStr || ""}</span></td>
+                <td class="py-3 px-2 font-medium">${d.distributorName}</td>
+                <td class="py-3 px-2 text-xs">${itemsText}</td>
+                <td class="py-3 px-2 font-semibold">${fmt(d.totalAmount)}</td>
+                <td class="py-3 px-2 text-emerald-700">${fmt(d.paidAmount)}</td>
+                <td class="py-3 px-2 font-bold ${d.balanceDue > 0 ? 'text-rose-600' : 'text-slate-600'}">${fmt(d.balanceDue)}</td>
+                <td class="py-3 px-2 text-right">
+                  <button onclick="printDispatchReceipt('${d.id}')" class="px-2.5 py-1 rounded border border-slate-300 text-xs hover:bg-yellow-50">🖨️ PDF</button>
+                </td>
+              </tr>`;
+            }).join("")}
+          </tbody>
+        </table>
+      </div>
+    `;
+  } else if (currentTab === "returns") {
     container.innerHTML = `
       <div class="flex items-center justify-between mb-4">
-        <h2 class="text-lg font-bold">${t("recentDispatches")}</h2>
-        <button onclick="openModal('dispatch')" class="gold-btn px-4 py-2 rounded-lg text-xs">${t("newDispatch")}</button>
+        <h2 class="text-lg font-bold">${t("returnsHistory")}</h2>
+        <button onclick="openModal('return')" class="gold-btn px-4 py-2 rounded-lg text-xs">${t("newReturn")}</button>
       </div>
       <div class="silver-card overflow-x-auto p-4">
         <table class="w-full text-left text-sm">
           <thead>
             <tr class="border-b border-slate-200 text-slate-500 text-xs uppercase">
-              <th class="py-3 px-2">Dispatch ID</th>
+              <th class="py-3 px-2">Return ID</th>
               <th class="py-3 px-2">Distributor</th>
-              <th class="py-3 px-2">Product</th>
+              <th class="py-3 px-2">Product Returned</th>
               <th class="py-3 px-2">Qty</th>
-              <th class="py-3 px-2">Total</th>
-              <th class="py-3 px-2">Paid</th>
-              <th class="py-3 px-2">Balance</th>
+              <th class="py-3 px-2">Credit Deducted</th>
+              <th class="py-3 px-2">Reason</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100">
-            ${state.dispatches.map(d => `
+            ${state.returns.length === 0 ? `<tr><td colspan="6" class="py-6 text-center text-xs text-slate-400">No returned goods recorded yet.</td></tr>` : state.returns.map(r => `
               <tr>
-                <td class="py-3 px-2 font-mono text-xs">${d.dispatchCode}</td>
-                <td class="py-3 px-2 font-medium">${d.distributorName}</td>
-                <td class="py-3 px-2">${d.productName}</td>
-                <td class="py-3 px-2">${d.qty}</td>
-                <td class="py-3 px-2 font-semibold">${formatMoney(d.totalAmount)}</td>
-                <td class="py-3 px-2 text-emerald-700">${formatMoney(d.paidAmount)}</td>
-                <td class="py-3 px-2 font-bold ${d.balanceDue > 0 ? 'text-rose-600' : 'text-slate-600'}">${formatMoney(d.balanceDue)}</td>
+                <td class="py-3 px-2 font-mono text-xs">${r.returnCode}</td>
+                <td class="py-3 px-2 font-medium">${r.distributorName}</td>
+                <td class="py-3 px-2">${r.productName}</td>
+                <td class="py-3 px-2 font-bold text-emerald-700">+${r.qty}</td>
+                <td class="py-3 px-2 font-semibold">${fmt(r.creditValue)}</td>
+                <td class="py-3 px-2 text-xs text-slate-500">${r.reason}</td>
               </tr>
             `).join("")}
+          </tbody>
+        </table>
+      </div>
+    `;
+  } else if (currentTab === "credit") {
+    const allWithInfo = state.distributors.map(d => ({ dist: d, info: getDistributorCreditSummary(d) }));
+    const debtors = allWithInfo.filter(x => Number(x.dist.currentBalance || 0) > 0);
+    const overdueCount = debtors.filter(x => x.info.isOverdue).length;
+    const totalCreditLimit = state.distributors.reduce((s, d) => s + Number(d.creditLimit || 0), 0);
+    const totalCreditUsed = state.distributors.reduce((s, d) => s + Number(d.currentBalance || 0), 0);
+    const totalAvailCredit = Math.max(0, totalCreditLimit - totalCreditUsed);
+
+    const visibleRows = allWithInfo.filter(({ dist, info }) => {
+      if (creditFilterMode === "OVERDUE") return Number(dist.currentBalance || 0) > 0 && info.isOverdue;
+      if (creditFilterMode === "DUE_SOON") return Number(dist.currentBalance || 0) > 0 && (info.isDueSoon || info.isOverdue);
+      return true;
+    });
+
+    container.innerHTML = `
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <div>
+          <h2 class="text-lg font-bold">${t("creditTitle")}</h2>
+          <p class="text-xs text-slate-500">Terms: ${settings.defaultCreditDays || 15} days default credit window • Payments apply oldest-first (FIFO)</p>
+        </div>
+        <div class="flex gap-2">
+          <button onclick="exportToCSV('credit')" class="px-3 py-2 rounded-lg text-xs font-semibold border border-slate-300 bg-white">📥 ${t("exportCsv")}</button>
+          <button onclick="openModal('payment')" class="gold-btn px-4 py-2 rounded-lg text-xs">${t("recordPayment")}</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
+        <div class="silver-card p-4">
+          <p class="text-xs text-slate-500 uppercase">Total Credit Extended (Due)</p>
+          <p class="text-xl font-extrabold text-rose-600 mt-1">${settings.currency} ${fmt(totalCreditUsed)}</p>
+          <span class="text-[11px] text-slate-500">${debtors.length} distributors with open balance</span>
+        </div>
+        <div class="silver-card p-4">
+          <p class="text-xs text-slate-500 uppercase">Overdue Accounts</p>
+          <p class="text-xl font-extrabold ${overdueCount > 0 ? 'text-rose-700' : 'text-emerald-700'} mt-1">${overdueCount} Overdue</p>
+          <span class="text-[11px] text-slate-500">Past due date alert</span>
+        </div>
+        <div class="silver-card p-4">
+          <p class="text-xs text-slate-500 uppercase">Total Credit Ceiling</p>
+          <p class="text-xl font-extrabold text-slate-900 mt-1">${settings.currency} ${fmt(totalCreditLimit)}</p>
+          <span class="text-[11px] text-slate-500">Across ${state.distributors.length} agents</span>
+        </div>
+        <div class="silver-card p-4">
+          <p class="text-xs text-slate-500 uppercase">Remaining Credit Room</p>
+          <p class="text-xl font-extrabold text-emerald-700 mt-1">${settings.currency} ${fmt(totalAvailCredit)}</p>
+          <span class="text-[11px] text-slate-500">Available before limit</span>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap gap-2 mb-4">
+        <button onclick="setCreditFilterMode('ALL')" class="px-3 py-1.5 rounded-lg text-xs font-semibold border ${creditFilterMode === 'ALL' ? 'bg-yellow-400 border-yellow-500 text-slate-900' : 'bg-white border-slate-300 text-slate-600'}">All Distributors (${state.distributors.length})</button>
+        <button onclick="setCreditFilterMode('OVERDUE')" class="px-3 py-1.5 rounded-lg text-xs font-semibold border ${creditFilterMode === 'OVERDUE' ? 'bg-rose-600 border-rose-600 text-white' : 'bg-white border-slate-300 text-rose-700'}">Overdue Only (${overdueCount})</button>
+        <button onclick="setCreditFilterMode('DUE_SOON')" class="px-3 py-1.5 rounded-lg text-xs font-semibold border ${creditFilterMode === 'DUE_SOON' ? 'bg-amber-500 border-amber-500 text-white' : 'bg-white border-slate-300 text-amber-800'}">Due Soon / Overdue</button>
+      </div>
+
+      <div class="silver-card overflow-x-auto p-4">
+        <table class="w-full text-left text-sm">
+          <thead>
+            <tr class="border-b border-slate-200 text-slate-500 text-xs uppercase">
+              <th class="py-3 px-2">Distributor</th>
+              <th class="py-3 px-2">Credit Limit</th>
+              <th class="py-3 px-2">Credit Due</th>
+              <th class="py-3 px-2">Due Date</th>
+              <th class="py-3 px-2">Aging Status</th>
+              <th class="py-3 px-2 text-right">Action</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            ${visibleRows.length === 0 ? `<tr><td colspan="6" class="py-6 text-center text-xs text-slate-400">No matching credit records found.</td></tr>` : visibleRows.map(({ dist: d, info }) => {
+              let badgeHtml = `<span class="px-2 py-0.5 rounded text-xs font-semibold bg-emerald-100 text-emerald-800">No Due</span>`;
+              if (Number(d.currentBalance || 0) > 0) {
+                if (info.isOverdue) {
+                  badgeHtml = `<span class="px-2 py-0.5 rounded text-xs font-bold bg-rose-100 text-rose-700">⚠️ Overdue (${Math.abs(info.daysLeft)}d)</span>`;
+                } else if (info.isDueSoon) {
+                  badgeHtml = `<span class="px-2 py-0.5 rounded text-xs font-bold bg-amber-100 text-amber-900">⏳ Due in ${info.daysLeft}d</span>`;
+                } else if (info.earliestDueDate) {
+                  badgeHtml = `<span class="px-2 py-0.5 rounded text-xs font-semibold bg-slate-100 text-slate-700">${info.daysLeft}d left</span>`;
+                } else {
+                  badgeHtml = `<span class="px-2 py-0.5 rounded text-xs font-semibold bg-rose-50 text-rose-700">Open Balance</span>`;
+                }
+              }
+              return `
+              <tr class="hover:bg-slate-50 ${info.isOverdue ? 'bg-rose-50/30' : ''}">
+                <td class="py-3 px-2">
+                  <span class="font-bold text-slate-900 block">${d.name}</span>
+                  <span class="text-[11px] text-slate-500">${d.phone} • ${d.zone}</span>
+                </td>
+                <td class="py-3 px-2 font-medium">${fmt(d.creditLimit)}</td>
+                <td class="py-3 px-2 font-bold ${d.currentBalance > 0 ? 'text-rose-600' : 'text-emerald-600'}">${fmt(d.currentBalance)}</td>
+                <td class="py-3 px-2 text-xs font-mono text-slate-700">${info.earliestDueDate || "-"}</td>
+                <td class="py-3 px-2">${badgeHtml}</td>
+                <td class="py-3 px-2 text-right space-x-1.5 whitespace-nowrap">
+                  <button onclick="openDistributorStatement('${d.id}')" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold hover:bg-slate-50">📄 Statement</button>
+                  <button onclick="openModal('payment', '${d.id}')" class="gold-btn px-3 py-1.5 rounded-lg text-xs">${t("recordPayment")}</button>
+                </td>
+              </tr>`;
+            }).join("")}
           </tbody>
         </table>
       </div>
@@ -462,7 +1121,7 @@ function renderMainContent() {
           <thead>
             <tr class="border-b border-slate-200 text-slate-500 text-xs uppercase">
               <th class="py-3 px-2">Ref ID</th>
-              <th class="py-3 px-2">Type</th>
+              <th class="py-3 px-2">Party</th>
               <th class="py-3 px-2">Name</th>
               <th class="py-3 px-2">Method</th>
               <th class="py-3 px-2">Amount</th>
@@ -476,7 +1135,7 @@ function renderMainContent() {
                 <td class="py-3 px-2"><span class="px-2 py-0.5 rounded text-xs font-medium bg-slate-100">${p.partyType}</span></td>
                 <td class="py-3 px-2 font-semibold">${p.partyName}</td>
                 <td class="py-3 px-2">${p.method}</td>
-                <td class="py-3 px-2 font-bold text-emerald-700">${formatMoney(p.amount)}</td>
+                <td class="py-3 px-2 font-bold text-emerald-700">${fmt(p.amount)}</td>
                 <td class="py-3 px-2 text-xs text-slate-500">${p.dateStr || ""}</td>
               </tr>
             `).join("")}
@@ -484,11 +1143,319 @@ function renderMainContent() {
         </table>
       </div>
     `;
+  } else if (currentTab === "reports") {
+    const rDispatches = state.dispatches.filter(d => {
+      const mFrom = !reportDateFrom || (d.dateStr && d.dateStr >= reportDateFrom);
+      const mTo = !reportDateTo || (d.dateStr && d.dateStr <= reportDateTo);
+      return mFrom && mTo;
+    });
+    const rPayments = state.payments.filter(p => {
+      const mFrom = !reportDateFrom || (p.dateStr && p.dateStr >= reportDateFrom);
+      const mTo = !reportDateTo || (p.dateStr && p.dateStr <= reportDateTo);
+      return mFrom && mTo;
+    });
+
+    const periodSales = rDispatches.reduce((s, d) => s + Number(d.totalAmount || 0), 0);
+    const periodCost = rDispatches.reduce((s, d) => s + Number(d.totalCost || 0), 0);
+    const periodProfit = periodSales - periodCost;
+    const periodCollected = rPayments.reduce((s, p) => s + Number(p.amount || 0), 0);
+    const stockValuation = state.products.reduce((s, p) => s + (Number(p.costPrice || 0) * Number(p.stockQty || 0)), 0);
+
+    // Top Distributors by sales in selected period
+    const byDist = {};
+    rDispatches.forEach(d => {
+      byDist[d.distributorName] = (byDist[d.distributorName] || 0) + Number(d.totalAmount || 0);
+    });
+    const rankedDist = Object.entries(byDist).sort((a, b) => b[1] - a[1]);
+
+    // Product Profitability Breakdown across filtered dispatches
+    const productStats = {};
+    rDispatches.forEach(d => {
+      const items = d.items || [{ productName: d.productName || "Item", qty: d.qty || 1, unitPrice: d.totalAmount / (d.qty || 1), costPrice: (d.totalCost || 0) / (d.qty || 1), subtotal: d.totalAmount }];
+      items.forEach(item => {
+        const key = item.productName || "Item";
+        if (!productStats[key]) {
+          productStats[key] = { qty: 0, revenue: 0, cost: 0 };
+        }
+        const qty = Number(item.qty || 0);
+        const rev = Number(item.subtotal ?? (qty * Number(item.unitPrice || 0)));
+        const cost = qty * Number(item.costPrice || 0);
+        productStats[key].qty += qty;
+        productStats[key].revenue += rev;
+        productStats[key].cost += cost;
+      });
+    });
+    const rankedProducts = Object.entries(productStats).sort((a, b) => b[1].revenue - a[1].revenue);
+
+    container.innerHTML = `
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <h2 class="text-lg font-bold">${t("reportsTitle")}</h2>
+        <div class="flex gap-2">
+          <button onclick="exportToCSV('dispatches')" class="px-3 py-2 rounded-lg text-xs font-semibold border border-slate-300 bg-white">📥 Sales CSV</button>
+          <button onclick="exportToCSV('credit')" class="px-3 py-2 rounded-lg text-xs font-semibold border border-slate-300 bg-white">📥 Credit CSV</button>
+          <button onclick="window.print()" class="gold-btn px-4 py-2 rounded-lg text-xs">🖨️ ${t("printReceipt")}</button>
+        </div>
+      </div>
+
+      <div id="printArea" class="space-y-5">
+        <div class="silver-card p-4 flex flex-wrap items-end gap-3 no-print">
+          <div>
+            <label class="text-[11px] text-slate-500 block mb-1">From Date</label>
+            <input id="reportFromInput" onchange="updateReportDates()" value="${reportDateFrom}" type="date" class="p-2 border border-slate-300 rounded-lg text-xs" />
+          </div>
+          <div>
+            <label class="text-[11px] text-slate-500 block mb-1">To Date</label>
+            <input id="reportToInput" onchange="updateReportDates()" value="${reportDateTo}" type="date" class="p-2 border border-slate-300 rounded-lg text-xs" />
+          </div>
+          <button onclick="reportDateFrom=''; reportDateTo=''; renderMainContent();" class="px-3 py-2 rounded-lg border border-slate-300 text-xs hover:bg-slate-50">Clear Dates</button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="silver-card p-4">
+            <p class="text-xs text-slate-500 uppercase">Period Sales</p>
+            <p class="text-xl font-extrabold text-slate-900 mt-1">${settings.currency} ${fmt(periodSales)}</p>
+          </div>
+          <div class="silver-card p-4">
+            <p class="text-xs text-slate-500 uppercase">Cash Collected</p>
+            <p class="text-xl font-extrabold text-emerald-700 mt-1">${settings.currency} ${fmt(periodCollected)}</p>
+          </div>
+          <div class="silver-card p-4">
+            <p class="text-xs text-slate-500 uppercase">Warehouse Stock Value (Cost)</p>
+            <p class="text-xl font-extrabold text-slate-900 mt-1">${settings.currency} ${fmt(stockValuation)}</p>
+          </div>
+          ${isAdmin ? `
+          <div class="silver-card p-4">
+            <p class="text-xs text-slate-500 uppercase">Period Gross Profit</p>
+            <p class="text-xl font-extrabold text-amber-700 mt-1">${settings.currency} ${fmt(periodProfit)}</p>
+          </div>` : `
+          <div class="silver-card p-4">
+            <p class="text-xs text-slate-500 uppercase">Dispatches Count</p>
+            <p class="text-xl font-extrabold text-slate-900 mt-1">${rDispatches.length}</p>
+          </div>`}
+        </div>
+
+        <div class="silver-card p-5">
+          <h3 class="text-base font-bold mb-3">Product Sales & Profit Breakdown</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+              <thead>
+                <tr class="border-b border-slate-200 text-slate-500 text-xs uppercase">
+                  <th class="py-2.5 px-2">Product</th>
+                  <th class="py-2.5 px-2 text-right">Qty Sold</th>
+                  <th class="py-2.5 px-2 text-right">Sales Revenue</th>
+                  ${isAdmin ? `<th class="py-2.5 px-2 text-right">Gross Profit</th>` : ""}
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${rankedProducts.length === 0 ? `<tr><td colspan="${isAdmin ? 4 : 3}" class="py-4 text-center text-xs text-slate-400">No product sales in selected period.</td></tr>` : rankedProducts.map(([name, st]) => {
+                  const prof = st.revenue - st.cost;
+                  return `
+                  <tr>
+                    <td class="py-2.5 px-2 font-semibold">${name}</td>
+                    <td class="py-2.5 px-2 text-right font-medium">${st.qty.toLocaleString()}</td>
+                    <td class="py-2.5 px-2 text-right font-bold text-slate-900">${settings.currency} ${fmt(st.revenue)}</td>
+                    ${isAdmin ? `<td class="py-2.5 px-2 text-right font-bold ${prof >= 0 ? 'text-emerald-700' : 'text-rose-600'}">${settings.currency} ${fmt(prof)}</td>` : ""}
+                  </tr>`;
+                }).join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="silver-card p-5">
+          <h3 class="text-base font-bold mb-3">Distributor Performance Summary</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+              <thead>
+                <tr class="border-b border-slate-200 text-slate-500 text-xs uppercase">
+                  <th class="py-2.5 px-2">Rank</th>
+                  <th class="py-2.5 px-2">Distributor</th>
+                  <th class="py-2.5 px-2 text-right">Total Dispatch Value</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${rankedDist.length === 0 ? `<tr><td colspan="3" class="py-4 text-center text-xs text-slate-400">No sales in selected period.</td></tr>` : rankedDist.map(([name, val], idx) => `
+                  <tr>
+                    <td class="py-2.5 px-2 font-bold text-slate-500">#${idx + 1}</td>
+                    <td class="py-2.5 px-2 font-semibold">${name}</td>
+                    <td class="py-2.5 px-2 text-right font-bold text-slate-900">${settings.currency} ${fmt(val)}</td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    `;
+  } else if (currentTab === "settings") {
+    const savedCfg = localStorage.getItem("hy_custom_firebase") || JSON.stringify(fileConfig, null, 2);
+    container.innerHTML = `
+      <div class="max-w-3xl space-y-6">
+        <h2 class="text-lg font-bold">${t("settingsTitle")}</h2>
+
+        <form onsubmit="saveSystemSettings(event)" class="silver-card p-5 space-y-4">
+          <h3 class="text-sm font-bold text-slate-800 border-b border-slate-100 pb-2">1. Company Profile & Branding</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="text-xs text-slate-500 block mb-1">Company Name</label>
+              <input name="companyName" value="${settings.companyName}" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
+            </div>
+            <div>
+              <label class="text-xs text-slate-500 block mb-1">Phone Number</label>
+              <input name="companyPhone" value="${settings.companyPhone}" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
+            </div>
+            <div>
+              <label class="text-xs text-slate-500 block mb-1">Address</label>
+              <input name="companyAddress" value="${settings.companyAddress}" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
+            </div>
+            <div>
+              <label class="text-xs text-slate-500 block mb-1">Upload Custom Logo (PNG/JPG)</label>
+              <input type="file" accept="image/*" onchange="handleLogoUpload(event)" class="w-full p-2 border border-slate-300 rounded-lg text-xs bg-slate-50" />
+            </div>
+          </div>
+
+          <h3 class="text-sm font-bold text-slate-800 border-b border-slate-100 pb-2 pt-2">2. Business Rules & Security</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+            <div>
+              <label class="text-xs text-slate-500 block mb-1">Low Stock Alert Threshold</label>
+              <input type="number" name="lowStockThreshold" value="${settings.lowStockThreshold}" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
+            </div>
+            <div>
+              <label class="text-xs text-slate-500 block mb-1">Credit Term (Days)</label>
+              <input type="number" min="1" name="defaultCreditDays" value="${settings.defaultCreditDays || 15}" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
+            </div>
+            <div>
+              <label class="text-xs text-slate-500 block mb-1">Active User Role</label>
+              <select name="userRole" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm">
+                <option value="Admin" ${settings.userRole === "Admin" ? "selected" : ""}>Admin (Full Access + Profit)</option>
+                <option value="Sales" ${settings.userRole === "Sales" ? "selected" : ""}>Sales / Storekeeper</option>
+              </select>
+            </div>
+            <div class="flex flex-col justify-center gap-2 pt-2">
+              <label class="flex items-center gap-2 text-xs font-medium">
+                <input type="checkbox" name="enforceCreditLimit" ${settings.enforceCreditLimit ? "checked" : ""} /> Block Over-Credit Limit
+              </label>
+              <label class="flex items-center gap-2 text-xs font-medium">
+                <input type="checkbox" name="requireLogin" ${settings.requireLogin ? "checked" : ""} /> Require Login Screen
+              </label>
+            </div>
+          </div>
+
+          <div class="flex justify-end pt-2">
+            <button type="submit" class="gold-btn px-5 py-2.5 rounded-lg text-xs">${t("save")} Settings</button>
+          </div>
+        </form>
+
+        <div class="silver-card p-5 space-y-3">
+          <div class="flex justify-between items-center">
+            <h3 class="text-sm font-bold text-slate-800">3. Firebase Live Connection Config (JSON)</h3>
+            <span class="text-xs text-slate-500">Paste from Firebase Console</span>
+          </div>
+          <textarea id="firebaseConfigBox" rows="8" class="w-full font-mono text-xs p-3 bg-slate-900 text-emerald-300 rounded-xl">${savedCfg}</textarea>
+          <div class="flex justify-between items-center">
+            <button onclick="resetDemoData()" class="px-3.5 py-2 rounded-lg border border-rose-300 text-rose-600 text-xs font-semibold hover:bg-rose-50">Reset Local Demo Data</button>
+            <button onclick="saveFirebaseConfig()" class="gold-btn px-4 py-2 rounded-lg text-xs">Connect Firebase & Reload</button>
+          </div>
+        </div>
+      </div>
+    `;
   }
 }
 
-// Modal Handling
-window.openModal = function(type) {
+window.handleLogoUpload = function(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(evt) {
+    settings.logoBase64 = evt.target.result;
+    localStorage.setItem("hy_settings", JSON.stringify(settings));
+    applyBranding();
+  };
+  reader.readAsDataURL(file);
+};
+
+window.saveSystemSettings = function(e) {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  settings.companyName = fd.get("companyName");
+  settings.companyPhone = fd.get("companyPhone");
+  settings.companyAddress = fd.get("companyAddress");
+  settings.lowStockThreshold = Number(fd.get("lowStockThreshold"));
+  settings.defaultCreditDays = Math.max(1, Number(fd.get("defaultCreditDays") || 15));
+  settings.userRole = fd.get("userRole");
+  settings.enforceCreditLimit = fd.get("enforceCreditLimit") === "on";
+  settings.requireLogin = fd.get("requireLogin") === "on";
+  localStorage.setItem("hy_settings", JSON.stringify(settings));
+  renderAll();
+  alert("Settings saved successfully!");
+};
+
+window.saveFirebaseConfig = function() {
+  const raw = document.getElementById("firebaseConfigBox").value.trim();
+  try {
+    const parsed = JSON.parse(raw);
+    if (!parsed.apiKey || !parsed.projectId) throw new Error("Missing apiKey or projectId");
+    localStorage.setItem("hy_custom_firebase", JSON.stringify(parsed));
+    location.reload();
+  } catch (err) {
+    alert("Invalid JSON format. Please paste valid JSON keys inside { ... }.");
+  }
+};
+
+window.resetDemoData = function() {
+  if (confirm("Reset local demo data to defaults?")) {
+    localStorage.removeItem("hy_demo_state_v5");
+    location.reload();
+  }
+};
+
+// Multi-Item Dispatch Builder State
+let dispatchCart = [];
+
+window.addDispatchLine = function() {
+  if (state.products.length === 0) return;
+  const firstProd = state.products[0];
+  dispatchCart.push({ productId: firstProd.id, qty: 1 });
+  renderDispatchCart();
+};
+
+window.removeDispatchLine = function(idx) {
+  dispatchCart.splice(idx, 1);
+  renderDispatchCart();
+};
+
+window.updateDispatchLine = function(idx, field, val) {
+  dispatchCart[idx][field] = field === "qty" ? Number(val) : val;
+  renderDispatchCart();
+};
+
+function renderDispatchCart() {
+  const listEl = document.getElementById("dispatchLinesContainer");
+  const totalEl = document.getElementById("dispatchGrandTotal");
+  if (!listEl) return;
+
+  let grandTotal = 0;
+  listEl.innerHTML = dispatchCart.map((line, idx) => {
+    const prod = state.products.find(p => p.id === line.productId) || state.products[0];
+    const sub = (prod ? prod.unitPrice : 0) * line.qty;
+    grandTotal += sub;
+    return `
+      <div class="grid grid-cols-12 gap-2 items-center bg-slate-50 p-2 rounded-lg border border-slate-200">
+        <select onchange="updateDispatchLine(${idx}, 'productId', this.value)" class="col-span-6 p-2 border border-slate-300 rounded text-xs bg-white">
+          ${state.products.map(p => `<option value="${p.id}" ${p.id === line.productId ? "selected" : ""}>${p.name} (${fmt(p.unitPrice)} | Stock: ${p.stockQty})</option>`).join("")}
+        </select>
+        <input type="number" min="1" value="${line.qty}" onchange="updateDispatchLine(${idx}, 'qty', this.value)" class="col-span-3 p-2 border border-slate-300 rounded text-xs bg-white" />
+        <div class="col-span-2 text-right font-semibold text-xs">${fmt(sub)}</div>
+        <button type="button" onclick="removeDispatchLine(${idx})" class="col-span-1 text-rose-500 font-bold text-sm">×</button>
+      </div>
+    `;
+  }).join("");
+
+  if (totalEl) totalEl.textContent = `${settings.currency} ${fmt(grandTotal)}`;
+}
+
+// Modals
+window.openModal = function(type, preselectDistributorId = "") {
   const modal = document.getElementById("modalOverlay");
   const body = document.getElementById("modalContent");
   modal.classList.remove("hidden");
@@ -530,7 +1497,7 @@ window.openModal = function(type) {
         <input required name="name" placeholder="Distributor / Agent Name" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
         <input required name="phone" placeholder="Phone Number" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
         <input required name="zone" placeholder="Territory / Zone" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
-        <input required type="number" name="creditLimit" placeholder="Credit Limit (ETB)" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
+        <input required type="number" name="creditLimit" placeholder="Credit Limit (${settings.currency})" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-lg border border-slate-300 text-sm">${t("cancel")}</button>
           <button type="submit" class="gold-btn px-4 py-2 rounded-lg text-sm">${t("save")}</button>
@@ -550,7 +1517,7 @@ window.openModal = function(type) {
           ${state.products.map(p => `<option value="${p.id}">${p.name} (Stock: ${p.stockQty})</option>`).join("")}
         </select>
         <input required type="number" min="1" name="qty" placeholder="Quantity Received" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
-        <input required type="number" step="0.01" min="0" name="paidAmount" placeholder="Amount Paid to Supplier (ETB)" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
+        <input required type="number" step="0.01" min="0" name="paidAmount" placeholder="Amount Paid to Supplier" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-lg border border-slate-300 text-sm">${t("cancel")}</button>
           <button type="submit" class="gold-btn px-4 py-2 rounded-lg text-sm">${t("save")}</button>
@@ -558,19 +1525,55 @@ window.openModal = function(type) {
       </form>
     `;
   } else if (type === "dispatch") {
+    dispatchCart = state.products.length > 0 ? [{ productId: state.products[0].id, qty: 1 }] : [];
+    const defaultDue = addDaysToDateStr(new Date().toISOString().split("T")[0], settings.defaultCreditDays || 15);
     body.innerHTML = `
-      <h3 class="text-lg font-bold mb-4">${t("newDispatch")}</h3>
+      <h3 class="text-lg font-bold mb-3">${t("newDispatch")}</h3>
       <form onsubmit="submitDispatch(event)" class="space-y-3">
+        <select required name="distributorId" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm">
+          <option value="">-- Select Distributor --</option>
+          ${state.distributors.map(d => `<option value="${d.id}">${d.name} (Avail Credit: ${fmt(Math.max(0, d.creditLimit - d.currentBalance))})</option>`).join("")}
+        </select>
+        <div class="flex justify-between items-center">
+          <span class="text-xs font-semibold text-slate-600">Items List</span>
+          <button type="button" onclick="addDispatchLine()" class="text-xs font-bold text-amber-700 hover:underline">+ Add Another Item</button>
+        </div>
+        <div id="dispatchLinesContainer" class="space-y-2 max-h-48 overflow-y-auto"></div>
+        <div class="flex justify-between items-center bg-yellow-50 px-3 py-2 rounded-lg border border-yellow-200 text-sm">
+          <span class="font-medium">Grand Total:</span>
+          <span id="dispatchGrandTotal" class="font-extrabold text-slate-900">0.00</span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div>
+            <label class="text-[11px] text-slate-500 block mb-1">Upfront Cash Paid</label>
+            <input required type="number" step="0.01" min="0" name="paidAmount" value="0" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
+          </div>
+          <div>
+            <label class="text-[11px] text-slate-500 block mb-1">Credit Due Date</label>
+            <input type="date" name="dueDateStr" value="${defaultDue}" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-lg border border-slate-300 text-sm">${t("cancel")}</button>
+          <button type="submit" class="gold-btn px-4 py-2 rounded-lg text-sm">${t("save")}</button>
+        </div>
+      </form>
+    `;
+    renderDispatchCart();
+  } else if (type === "return") {
+    body.innerHTML = `
+      <h3 class="text-lg font-bold mb-4">${t("newReturn")}</h3>
+      <form onsubmit="submitReturn(event)" class="space-y-3">
         <select required name="distributorId" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm">
           <option value="">-- Select Distributor --</option>
           ${state.distributors.map(d => `<option value="${d.id}">${d.name}</option>`).join("")}
         </select>
         <select required name="productId" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm">
-          <option value="">-- Select Product --</option>
-          ${state.products.map(p => `<option value="${p.id}">${p.name} (${formatMoney(p.unitPrice)} ETB | Avail: ${p.stockQty})</option>`).join("")}
+          <option value="">-- Select Returned Product --</option>
+          ${state.products.map(p => `<option value="${p.id}">${p.name} (${fmt(p.unitPrice)})</option>`).join("")}
         </select>
-        <input required type="number" min="1" name="qty" placeholder="Quantity to Dispatch" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
-        <input required type="number" step="0.01" min="0" name="paidAmount" placeholder="Upfront Cash Paid (0 for Full Credit)" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
+        <input required type="number" min="1" name="qty" placeholder="Returned Quantity" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
+        <input required name="reason" placeholder="Reason (e.g. Unsold / Packaging issue)" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-lg border border-slate-300 text-sm">${t("cancel")}</button>
           <button type="submit" class="gold-btn px-4 py-2 rounded-lg text-sm">${t("save")}</button>
@@ -583,13 +1586,13 @@ window.openModal = function(type) {
       <form onsubmit="submitPayment(event)" class="space-y-3">
         <select required name="distributorId" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm">
           <option value="">-- Select Distributor --</option>
-          ${state.distributors.map(d => `<option value="${d.id}">${d.name} (Due: ${formatMoney(d.currentBalance)})</option>`).join("")}
+          ${state.distributors.map(d => `<option value="${d.id}" ${d.id === preselectDistributorId ? "selected" : ""}>${d.name} (Due: ${fmt(d.currentBalance)})</option>`).join("")}
         </select>
-        <input required type="number" step="0.01" min="1" name="amount" placeholder="Payment Amount (ETB)" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
+        <input required type="number" step="0.01" min="1" name="amount" placeholder="Payment Amount (${settings.currency})" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
         <select required name="method" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm">
           <option value="Cash">Cash</option>
           <option value="Telebirr">Telebirr</option>
-          <option value="Bank Transfer">Bank Transfer (CBE / Awash / Siket)</option>
+          <option value="Bank Transfer">Bank Transfer</option>
         </select>
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-lg border border-slate-300 text-sm">${t("cancel")}</button>
@@ -604,55 +1607,31 @@ window.closeModal = function() {
   document.getElementById("modalOverlay").classList.add("hidden");
 };
 
-// Form Submissions
+// Submissions
 window.submitSupplier = async function(e) {
   e.preventDefault();
   const fd = new FormData(e.target);
   const data = { name: fd.get("name"), phone: fd.get("phone"), address: fd.get("address"), balanceOwed: 0 };
-  if (isFirebaseConnected) {
-    await addDoc(collection(db, "suppliers"), data);
-  } else {
-    state.suppliers.push({ id: "sup_" + Date.now(), ...data });
-    saveDemo(); renderAll();
-  }
+  if (isFirebaseConnected) await addDoc(collection(db, "suppliers"), data);
+  else { state.suppliers.push({ id: "sup_" + Date.now(), ...data }); saveDemo(); renderAll(); }
   closeModal();
 };
 
 window.submitProduct = async function(e) {
   e.preventDefault();
   const fd = new FormData(e.target);
-  const data = {
-    name: fd.get("name"),
-    sku: fd.get("sku"),
-    costPrice: Number(fd.get("costPrice")),
-    unitPrice: Number(fd.get("unitPrice")),
-    stockQty: Number(fd.get("stockQty"))
-  };
-  if (isFirebaseConnected) {
-    await addDoc(collection(db, "products"), data);
-  } else {
-    state.products.push({ id: "prod_" + Date.now(), ...data });
-    saveDemo(); renderAll();
-  }
+  const data = { name: fd.get("name"), sku: fd.get("sku"), costPrice: Number(fd.get("costPrice")), unitPrice: Number(fd.get("unitPrice")), stockQty: Number(fd.get("stockQty")) };
+  if (isFirebaseConnected) await addDoc(collection(db, "products"), data);
+  else { state.products.push({ id: "prod_" + Date.now(), ...data }); saveDemo(); renderAll(); }
   closeModal();
 };
 
 window.submitDistributor = async function(e) {
   e.preventDefault();
   const fd = new FormData(e.target);
-  const data = {
-    name: fd.get("name"),
-    phone: fd.get("phone"),
-    zone: fd.get("zone"),
-    creditLimit: Number(fd.get("creditLimit")),
-    currentBalance: 0
-  };
-  if (isFirebaseConnected) {
-    await addDoc(collection(db, "distributors"), data);
-  } else {
-    state.distributors.push({ id: "dist_" + Date.now(), ...data });
-    saveDemo(); renderAll();
-  }
+  const data = { name: fd.get("name"), phone: fd.get("phone"), zone: fd.get("zone"), creditLimit: Number(fd.get("creditLimit")), currentBalance: 0 };
+  if (isFirebaseConnected) await addDoc(collection(db, "distributors"), data);
+  else { state.distributors.push({ id: "dist_" + Date.now(), ...data }); saveDemo(); renderAll(); }
   closeModal();
 };
 
@@ -667,14 +1646,8 @@ window.submitStockIn = async function(e) {
   const owed = Math.max(0, totalCost - paidAmount);
   const entry = {
     entryCode: "STK-" + Math.floor(1000 + Math.random() * 9000),
-    supplierId: sup.id,
-    supplierName: sup.name,
-    productId: prod.id,
-    productName: prod.name,
-    qty,
-    totalCost,
-    paidAmount,
-    dateStr: new Date().toISOString().split("T")[0],
+    supplierId: sup.id, supplierName: sup.name, productId: prod.id, productName: prod.name,
+    qty, totalCost, paidAmount, dateStr: new Date().toISOString().split("T")[0],
     createdAt: isFirebaseConnected ? serverTimestamp() : Date.now()
   };
   if (isFirebaseConnected) {
@@ -683,48 +1656,91 @@ window.submitStockIn = async function(e) {
     if (owed > 0) await updateDoc(doc(db, "suppliers", sup.id), { balanceOwed: increment(owed) });
   } else {
     state.stockEntries.unshift({ id: "stk_" + Date.now(), ...entry });
-    prod.stockQty += qty;
-    sup.balanceOwed += owed;
-    saveDemo(); renderAll();
+    prod.stockQty += qty; sup.balanceOwed += owed; saveDemo(); renderAll();
   }
   closeModal();
 };
 
 window.submitDispatch = async function(e) {
   e.preventDefault();
+  if (dispatchCart.length === 0) return;
+  const fd = new FormData(e.target);
+  const dist = state.distributors.find(d => d.id === fd.get("distributorId"));
+  const paidAmount = Number(fd.get("paidAmount"));
+  const dateStr = new Date().toISOString().split("T")[0];
+  const dueDateStr = fd.get("dueDateStr") || addDaysToDateStr(dateStr, settings.defaultCreditDays || 15);
+
+  let totalAmount = 0;
+  let totalCost = 0;
+  const items = [];
+
+  for (const line of dispatchCart) {
+    const prod = state.products.find(p => p.id === line.productId);
+    if (!prod || line.qty > prod.stockQty) {
+      alert(`Insufficient stock for ${prod ? prod.name : "selected item"}!`);
+      return;
+    }
+    const sub = prod.unitPrice * line.qty;
+    totalAmount += sub;
+    totalCost += (prod.costPrice || 0) * line.qty;
+    items.push({ productId: prod.id, productName: prod.name, qty: line.qty, unitPrice: prod.unitPrice, costPrice: prod.costPrice || 0, subtotal: sub });
+  }
+
+  const balanceDue = Math.max(0, totalAmount - paidAmount);
+  if (settings.enforceCreditLimit && (dist.currentBalance + balanceDue) > dist.creditLimit) {
+    alert(`Credit Limit Exceeded! Max allowed credit for ${dist.name} is ${fmt(dist.creditLimit)}.`);
+    return;
+  }
+
+  const disp = {
+    dispatchCode: "DISP-" + Math.floor(1000 + Math.random() * 9000),
+    distributorId: dist.id, distributorName: dist.name, items,
+    totalAmount, totalCost, paidAmount, balanceDue, status: "Delivered",
+    dateStr, dueDateStr,
+    createdAt: isFirebaseConnected ? serverTimestamp() : Date.now()
+  };
+
+  if (isFirebaseConnected) {
+    await addDoc(collection(db, "dispatches"), disp);
+    for (const item of items) {
+      await updateDoc(doc(db, "products", item.productId), { stockQty: increment(-item.qty) });
+    }
+    if (balanceDue > 0) await updateDoc(doc(db, "distributors", dist.id), { currentBalance: increment(balanceDue) });
+  } else {
+    state.dispatches.unshift({ id: "disp_" + Date.now(), ...disp });
+    for (const item of items) {
+      const prod = state.products.find(p => p.id === item.productId);
+      prod.stockQty -= item.qty;
+    }
+    dist.currentBalance += balanceDue;
+    saveDemo(); renderAll();
+  }
+  closeModal();
+};
+
+window.submitReturn = async function(e) {
+  e.preventDefault();
   const fd = new FormData(e.target);
   const dist = state.distributors.find(d => d.id === fd.get("distributorId"));
   const prod = state.products.find(p => p.id === fd.get("productId"));
   const qty = Number(fd.get("qty"));
-  if (qty > prod.stockQty) {
-    alert("Insufficient warehouse stock!");
-    return;
-  }
-  const paidAmount = Number(fd.get("paidAmount"));
-  const totalAmount = qty * Number(prod.unitPrice || 0);
-  const balanceDue = Math.max(0, totalAmount - paidAmount);
-  const disp = {
-    dispatchCode: "DISP-" + Math.floor(1000 + Math.random() * 9000),
-    distributorId: dist.id,
-    distributorName: dist.name,
-    productId: prod.id,
-    productName: prod.name,
-    qty,
-    totalAmount,
-    paidAmount,
-    balanceDue,
-    status: "Delivered",
+  const creditValue = qty * prod.unitPrice;
+  const ret = {
+    returnCode: "RET-" + Math.floor(1000 + Math.random() * 9000),
+    distributorId: dist.id, distributorName: dist.name,
+    productId: prod.id, productName: prod.name,
+    qty, creditValue, reason: fd.get("reason"),
     dateStr: new Date().toISOString().split("T")[0],
     createdAt: isFirebaseConnected ? serverTimestamp() : Date.now()
   };
   if (isFirebaseConnected) {
-    await addDoc(collection(db, "dispatches"), disp);
-    await updateDoc(doc(db, "products", prod.id), { stockQty: increment(-qty) });
-    if (balanceDue > 0) await updateDoc(doc(db, "distributors", dist.id), { currentBalance: increment(balanceDue) });
+    await addDoc(collection(db, "returns"), ret);
+    await updateDoc(doc(db, "products", prod.id), { stockQty: increment(qty) });
+    await updateDoc(doc(db, "distributors", dist.id), { currentBalance: increment(-creditValue) });
   } else {
-    state.dispatches.unshift({ id: "disp_" + Date.now(), ...disp });
-    prod.stockQty -= qty;
-    dist.currentBalance += balanceDue;
+    state.returns.unshift({ id: "ret_" + Date.now(), ...ret });
+    prod.stockQty += qty;
+    dist.currentBalance = Math.max(0, dist.currentBalance - creditValue);
     saveDemo(); renderAll();
   }
   closeModal();
@@ -737,26 +1753,46 @@ window.submitPayment = async function(e) {
   const amount = Number(fd.get("amount"));
   const pay = {
     paymentCode: "PAY-" + Math.floor(1000 + Math.random() * 9000),
-    partyType: "Distributor",
-    partyId: dist.id,
-    partyName: dist.name,
-    amount,
-    method: fd.get("method"),
-    dateStr: new Date().toISOString().split("T")[0],
+    partyType: "Distributor", partyId: dist.id, partyName: dist.name,
+    amount, method: fd.get("method"), dateStr: new Date().toISOString().split("T")[0],
     createdAt: isFirebaseConnected ? serverTimestamp() : Date.now()
   };
+
+  // FIFO allocation to oldest open dispatches for this distributor
+  let remainingToApply = amount;
+  const openDispatches = state.dispatches
+    .filter(d => d.distributorId === dist.id && Number(d.balanceDue || 0) > 0)
+    .sort((a, b) => (a.dateStr || "").localeCompare(b.dateStr || ""));
+
   if (isFirebaseConnected) {
     await addDoc(collection(db, "payments"), pay);
     await updateDoc(doc(db, "distributors", dist.id), { currentBalance: increment(-amount) });
+    for (const d of openDispatches) {
+      if (remainingToApply <= 0) break;
+      const curDue = Number(d.balanceDue || 0);
+      const applyAmt = Math.min(curDue, remainingToApply);
+      await updateDoc(doc(db, "dispatches", d.id), {
+        paidAmount: increment(applyAmt),
+        balanceDue: increment(-applyAmt)
+      });
+      remainingToApply -= applyAmt;
+    }
   } else {
     state.payments.unshift({ id: "pay_" + Date.now(), ...pay });
     dist.currentBalance = Math.max(0, dist.currentBalance - amount);
+    for (const d of openDispatches) {
+      if (remainingToApply <= 0) break;
+      const curDue = Number(d.balanceDue || 0);
+      const applyAmt = Math.min(curDue, remainingToApply);
+      d.paidAmount = Number(d.paidAmount || 0) + applyAmt;
+      d.balanceDue = Math.max(0, curDue - applyAmt);
+      remainingToApply -= applyAmt;
+    }
     saveDemo(); renderAll();
   }
   closeModal();
 };
 
-// Boot
 document.addEventListener("DOMContentLoaded", () => {
   initDataLayer();
   setLanguage(currentLang);

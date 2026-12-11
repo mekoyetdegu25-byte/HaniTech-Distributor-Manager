@@ -1,26 +1,9 @@
-# HY Distributor Manager
+# HY Distributor Manager (v5 Complete Edition)
 
-A lightweight, modern, bilingual (**English / አማርኛ**) distribution management web application designed with a metallic gold & silver theme and powered by **Firebase Firestore**.
+A lightweight, modern, bilingual (**English / አማርኛ**) distribution management web application designed with a metallic gold & silver theme and powered by **Firebase Firestore & Auth**.
 
-## Folder Structure
-
-```text
-hy-distributor-manager/
-├── index.html          # Main responsive UI (Desktop Sidebar + Mobile Bottom Nav)
-├── style.css           # Custom styling (Gold, Silver & Clean Off-White theme)
-├── app.js              # Bilingual engine, KPI calculations & Firebase real-time sync
-├── firebase-config.js  # Paste your Firebase SDK configuration here
-├── firestore.rules     # Firestore database security rules
-└── README.md           # Deployment & setup instructions
-```
-
-## Setup & GitHub Pages Deployment
-
-1. **Add Your Firebase Keys:**
-   Open `firebase-config.js` and replace the placeholder values (`YOUR_API_KEY`, `YOUR_PROJECT_ID`, etc.) with your actual Firebase Web App configuration from the Firebase Console.
-2. **Enable Firestore Database:**
-   In your Firebase Console, go to **Build > Firestore Database**, create a database, and apply the rules from `firestore.rules`.
-3. **Upload to GitHub:**
-   Create a new GitHub repository and upload all files inside this folder (`index.html`, `style.css`, `app.js`, `firebase-config.js`, `firestore.rules`, `README.md`).
-4. **Activate GitHub Pages:**
-   Go to your repository **Settings > Pages**, select the `main` branch (`/(root)`), and click **Save**. Your live web app URL will be ready within a minute.
+## Features Included in v5
+- **FIFO Payment Allocation:** Recorded payments automatically apply to the oldest unpaid dispatches for that distributor (`paidAmount` and `balanceDue` updated accurately).
+- **Distributor Statement of Account:** View and print/PDF a complete ledger statement per distributor showing dispatches, sales returns, payments collected, and running balance.
+- **Credit Due Date & Aging Alerts:** Tracks due dates, Overdue / Due Soon badges, quick credit filters, and system bell notifications.
+- **Product Sales & Profit Breakdown:** Reports & Analytics includes per-product quantity sold, sales revenue, and gross profit (for Admin), plus distributor performance, date filters, CSV export, and printable PDF reports.

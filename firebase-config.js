@@ -1,6 +1,5 @@
-// Replace the placeholder values below with your actual Firebase project configuration
-// from Firebase Console -> Project Settings -> Your apps -> SDK setup and configuration.
-
+// Replace with your Firebase Console Web App SDK Configuration
+// Or paste it directly inside the app's Settings tab!
 export const firebaseConfig = {
   apiKey: "YOUR_API_KEY",
   authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
