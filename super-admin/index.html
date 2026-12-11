@@ -1,0 +1,76 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#252629">
+  <title>HaniTech | Super Admin</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <main class="login-wrapper">
+
+    <section class="brand-panel">
+      <img src="../hy-logo.png" alt="HaniTech Logo">
+      <h1>HaniTech</h1>
+      <p>Distributor Management System</p>
+      <div class="brand-line"></div>
+      <h2>Super Admin Portal</h2>
+      <p class="brand-description">
+        Centralized company approval and system administration.
+      </p>
+    </section>
+
+    <section class="login-panel" id="loginPanel">
+      <div class="login-card">
+        <div class="shield">◆</div>
+        <h2>Administrator Login</h2>
+        <p class="subtitle">Sign in to your secure admin account</p>
+
+        <form id="loginForm">
+          <label>Email Address</label>
+          <input
+            type="email"
+            id="email"
+            placeholder="admin@example.com"
+            required
+          >
+
+          <label>Password</label>
+          <input
+            type="password"
+            id="password"
+            placeholder="Enter your password"
+            required
+          >
+
+          <button type="submit" id="loginBtn">
+            Sign In
+          </button>
+
+          <p id="message" role="alert"></p>
+        </form>
+
+        <div class="security-note">
+          Protected Super Admin Access
+        </div>
+      </div>
+    </section>
+
+    <section id="dashboardPanel" hidden>
+      <div class="dashboard-header">
+        <h2>Super Admin Dashboard</h2>
+        <button id="logoutBtn">Sign Out</button>
+      </div>
+      <p id="adminEmail"></p>
+      <h3>Welcome to HaniTech Administration</h3>
+      <p>Company management will be available here.</p>
+    </section>
+
+  </main>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
