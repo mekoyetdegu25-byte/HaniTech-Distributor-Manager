@@ -843,9 +843,8 @@ window.exportToCSV = function(type) {
     state.returns.forEach(r => rows.push([r.returnCode, r.dateStr, r.distributorName, r.productName, r.qty, r.creditValue, r.reason]));
   }
 
-  const csvBody = rows.map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("
-");
-  const blob = new Blob(["﻿" + csvBody], { type: "text/csv;charset=utf-8;" });
+  const csvBody = rows.map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
+  const blob = new Blob(["\ufeff" + csvBody], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
@@ -2138,8 +2137,7 @@ async function persistRecord(collectionName, data, localList, prefix) {
       return true;
     } catch (err) {
       console.error(`Firebase save error (${collectionName}), falling back to local:`, err);
-      alert("Firebase write note: " + err.message + "
-Saved locally so your entry is not lost.");
+      alert("Firebase write note: " + err.message + "\nSaved locally so your entry is not lost.");
     }
   }
   localList.unshift({ id: `${prefix}_${Date.now()}_${Math.floor(Math.random() * 1000)}`, ...data });
