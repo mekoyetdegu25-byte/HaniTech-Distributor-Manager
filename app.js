@@ -27,6 +27,14 @@ let auth = null;
 let isFirebaseConnected = false;
 let currentUser = null;
 
+// Collapsible Settings State (Firebase config collapsed by default)
+const collapsibleState = {
+  sec1: false,
+  sec2: false,
+  sec3: false,
+  sec4: false
+};
+
 // Settings State
 const defaultSettings = {
   companyName: "HY Distribution Enterprise",
@@ -434,6 +442,11 @@ window.requestAdminUnlock = function() {
   }
 };
 
+window.toggleCollapsible = function(key) {
+  collapsibleState[key] = !collapsibleState[key];
+  renderMainContent();
+};
+
 function subscribeToCollections() {
   onSnapshot(query(collection(db, "suppliers"), orderBy("name")), s => { state.suppliers = s.docs.map(d => ({ id: d.id, ...d.data() })); renderAll(); });
   onSnapshot(query(collection(db, "products"), orderBy("name")), s => { state.products = s.docs.map(d => ({ id: d.id, ...d.data() })); renderAll(); });
@@ -559,8 +572,8 @@ window.setLanguage = function(lang) {
   localStorage.setItem("hy_lang", lang);
   const btnEn = document.getElementById("btn-en");
   const btnAm = document.getElementById("btn-am");
-  if (btnEn) btnEn.className = lang === "en" ? "px-2.5 py-1 rounded-md text-xs font-bold bg-yellow-400 text-slate-900 selected" : "px-2.5 py-1 rounded-md text-xs font-medium text-slate-600";
-  if (btnAm) btnAm.className = lang === "am" ? "px-2.5 py-1 rounded-md text-xs font-bold bg-yellow-400 text-slate-900 selected" : "px-2.5 py-1 rounded-md text-xs font-medium text-slate-600";
+  if (btnEn) btnEn.classList.toggle("selected", lang === "en");
+  if (btnAm) btnAm.classList.toggle("selected", lang === "am");
   renderAll();
 };
 
@@ -1090,20 +1103,15 @@ function renderMainContent() {
       </div>
       <div class="modern-cards-grid mb-6">
         ${state.suppliers.map(s => `
-          <div class="silver-card p-4 flex flex-col justify-between gap-3">
-            <div class="flex justify-between items-start gap-2">
-              <div>
-                <h3 class="font-bold text-slate-900 text-sm">${s.name}</h3>
-                <p class="text-xs text-slate-500">${s.phone} • ${s.address}</p>
-              </div>
-              <div class="text-right shrink-0">
-                <p class="text-[11px] text-slate-500">Payable</p>
-                <p class="font-bold text-xs ${s.balanceOwed > 0 ? 'text-rose-600' : 'text-emerald-600'}">${settings.currency} ${fmt(s.balanceOwed)}</p>
-              </div>
+          <div class="silver-card p-3.5 flex flex-col justify-between gap-2.5">
+            <div>
+              <h3 class="font-bold text-slate-900 text-xs">${s.name}</h3>
+              <p class="text-[11px] text-slate-500">${s.phone}</p>
+              <p class="text-[11px] font-bold mt-1 ${s.balanceOwed > 0 ? 'text-rose-600' : 'text-emerald-600'}">${settings.currency} ${fmt(s.balanceOwed)}</p>
             </div>
-            <div class="pt-2 border-t border-slate-100 flex justify-end gap-2">
-              <button onclick="openSupplierStatement('${s.id}')" class="px-2.5 py-1 rounded-lg border border-slate-300 text-xs font-semibold hover:bg-slate-50">📄 ${t("statement")}</button>
-              <button onclick="openModal('supplierPayment', '${s.id}')" class="gold-btn px-3 py-1 rounded-lg text-xs">${t("paySupplier")}</button>
+            <div class="pt-2 border-t border-slate-100 flex flex-wrap gap-1">
+              <button onclick="openSupplierStatement('${s.id}')" class="px-2 py-1 rounded border border-slate-300 text-[10px] font-semibold">📄</button>
+              <button onclick="openModal('supplierPayment', '${s.id}')" class="gold-btn px-2 py-1 rounded text-[10px]">Pay</button>
             </div>
           </div>
         `).join("")}
@@ -1185,31 +1193,15 @@ function renderMainContent() {
         ${state.distributors.map(d => {
           const pct = d.creditLimit > 0 ? Math.min(100, Math.round((d.currentBalance / d.creditLimit) * 100)) : 0;
           return `
-          <div class="silver-card p-4 flex flex-col justify-between">
+          <div class="silver-card p-3.5 flex flex-col justify-between">
             <div>
-              <div class="flex justify-between items-start gap-2">
-                <div>
-                  <h3 class="font-bold text-slate-900 text-sm">${d.name}</h3>
-                  <p class="text-xs text-slate-500 mt-0.5">${d.zone} • ${d.phone}</p>
-                </div>
-                <span class="px-2 py-0.5 rounded text-[11px] font-semibold shrink-0 ${pct >= 90 ? 'bg-rose-100 text-rose-700' : pct >= 75 ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}">${pct}%</span>
-              </div>
-              <div class="w-full bg-slate-100 h-1.5 rounded-full mt-3 overflow-hidden">
-                <div class="h-full ${pct >= 90 ? 'bg-rose-500' : pct >= 75 ? 'bg-amber-500' : 'bg-yellow-400'}" style="width: ${pct}%"></div>
-              </div>
-              <div class="mt-3 pt-3 border-t border-slate-100 flex justify-between text-xs">
-                <div>
-                  <span class="text-slate-500 block">Credit Limit</span>
-                  <span class="font-semibold text-slate-800">${fmt(d.creditLimit)}</span>
-                </div>
-                <div class="text-right">
-                  <span class="text-slate-500 block">Current Balance</span>
-                  <span class="font-bold ${d.currentBalance > 0 ? 'text-rose-600' : 'text-emerald-600'}">${fmt(d.currentBalance)}</span>
-                </div>
-              </div>
+              <h3 class="font-bold text-slate-900 text-xs">${d.name}</h3>
+              <p class="text-[10px] text-slate-500 mt-0.5">${d.zone}</p>
+              <p class="text-xs font-bold mt-1.5 ${d.currentBalance > 0 ? 'text-rose-600' : 'text-emerald-600'}">${fmt(d.currentBalance)}</p>
+              <p class="text-[10px] text-slate-500">Lim: ${fmt(d.creditLimit)} (${pct}%)</p>
             </div>
-            <div class="mt-4 pt-2 border-t border-slate-100 flex justify-end">
-              <button onclick="openDistributorStatement('${d.id}')" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold hover:bg-yellow-50">📄 ${t("statement")}</button>
+            <div class="mt-2.5 pt-2 border-t border-slate-100">
+              <button onclick="openDistributorStatement('${d.id}')" class="w-full py-1 rounded border border-slate-300 text-[10px] font-semibold hover:bg-yellow-50">📄 ${t("statement")}</button>
             </div>
           </div>`;
         }).join("")}
@@ -1353,24 +1345,24 @@ function renderMainContent() {
 
       <div class="modern-cards-grid mb-5">
         <div class="silver-card summary-grid-card">
-          <p class="summary-label">Total Credit Due</p>
+          <p class="summary-label">Credit Due</p>
           <p class="summary-value text-rose-600">${settings.currency} ${fmt(totalCreditUsed)}</p>
-          <span class="summary-sub">${debtors.length} open accounts</span>
+          <span class="summary-sub">${debtors.length} open</span>
         </div>
         <div class="silver-card summary-grid-card">
-          <p class="summary-label">Overdue Accounts</p>
-          <p class="summary-value ${overdueCount > 0 ? 'text-rose-700' : 'text-emerald-700'}">${overdueCount} Overdue</p>
-          <span class="summary-sub">Past due date alert</span>
+          <p class="summary-label">Overdue</p>
+          <p class="summary-value ${overdueCount > 0 ? 'text-rose-700' : 'text-emerald-700'}">${overdueCount}</p>
+          <span class="summary-sub">Past due</span>
         </div>
         <div class="silver-card summary-grid-card">
-          <p class="summary-label">Total Credit Ceiling</p>
+          <p class="summary-label">Credit Limit</p>
           <p class="summary-value text-slate-900">${settings.currency} ${fmt(totalCreditLimit)}</p>
-          <span class="summary-sub">Across ${state.distributors.length} agents</span>
+          <span class="summary-sub">${state.distributors.length} agents</span>
         </div>
         <div class="silver-card summary-grid-card">
-          <p class="summary-label">Remaining Credit</p>
+          <p class="summary-label">Remaining</p>
           <p class="summary-value text-emerald-700">${settings.currency} ${fmt(totalAvailCredit)}</p>
-          <span class="summary-sub">Available credit room</span>
+          <span class="summary-sub">Available</span>
         </div>
       </div>
 
@@ -1583,30 +1575,30 @@ function renderMainContent() {
 
         <div class="modern-cards-grid">
           <div class="silver-card summary-grid-card">
-            <p class="summary-label">Period Sales</p>
+            <p class="summary-label">Sales</p>
             <p class="summary-value text-slate-900">${settings.currency} ${fmt(periodSales)}</p>
-            <span class="summary-sub">Net: ${settings.currency} ${fmt(periodNetSales)}</span>
+            <span class="summary-sub">Net: ${fmt(periodNetSales)}</span>
           </div>
           <div class="silver-card summary-grid-card">
-            <p class="summary-label">Cash Collected</p>
+            <p class="summary-label">Collected</p>
             <p class="summary-value text-emerald-700">${settings.currency} ${fmt(periodCollected)}</p>
-            <span class="summary-sub">${distPayments.length} receipts</span>
+            <span class="summary-sub">${distPayments.length} rcpts</span>
           </div>
           <div class="silver-card summary-grid-card">
-            <p class="summary-label">Stock Value (Cost)</p>
+            <p class="summary-label">Stock Cost</p>
             <p class="summary-value text-slate-900">${settings.currency} ${fmt(stockValuation)}</p>
-            <span class="summary-sub">Overdue: ${settings.currency} ${fmt(totalOverdueAmount)}</span>
+            <span class="summary-sub">Over: ${fmt(totalOverdueAmount)}</span>
           </div>
           ${isAdmin ? `
           <div class="silver-card summary-grid-card">
-            <p class="summary-label">Period Gross Profit</p>
+            <p class="summary-label">Gross Profit</p>
             <p class="summary-value text-amber-700">${settings.currency} ${fmt(periodProfit)}</p>
-            <span class="summary-sub">Margin: ${periodSales > 0 ? ((periodProfit / periodSales) * 100).toFixed(1) : "0.0"}%</span>
+            <span class="summary-sub">${periodSales > 0 ? ((periodProfit / periodSales) * 100).toFixed(1) : "0.0"}%</span>
           </div>` : `
           <div class="silver-card summary-grid-card">
-            <p class="summary-label">Dispatches Count</p>
+            <p class="summary-label">Dispatches</p>
             <p class="summary-value text-slate-900">${rDispatches.length}</p>
-            <span class="summary-sub">Returns: ${rReturns.length}</span>
+            <span class="summary-sub">Ret: ${rReturns.length}</span>
           </div>`}
         </div>
 
@@ -1714,95 +1706,115 @@ function renderMainContent() {
 
     const savedCfg = localStorage.getItem("hy_custom_firebase") || JSON.stringify(fileConfig, null, 2);
     container.innerHTML = `
-      <div class="max-w-3xl space-y-6">
+      <div class="max-w-3xl space-y-4">
         <h2 class="text-lg font-bold">${t("settingsTitle")}</h2>
 
-        <form onsubmit="saveSystemSettings(event)" class="silver-card p-5 space-y-4">
-          <h3 class="text-sm font-bold text-slate-800 border-b border-slate-100 pb-2">1. Company Profile, Currency & Branding</h3>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label class="text-xs text-slate-500 block mb-1">Company Name</label>
-              <input name="companyName" value="${settings.companyName}" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
-            </div>
-            <div>
-              <label class="text-xs text-slate-500 block mb-1">Phone Number</label>
-              <input name="companyPhone" value="${settings.companyPhone}" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
-            </div>
-            <div>
-              <label class="text-xs text-slate-500 block mb-1">Address</label>
-              <input name="companyAddress" value="${settings.companyAddress}" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
-            </div>
-            <div>
-              <label class="text-xs text-slate-500 block mb-1">Currency Code (e.g. ETB, USD)</label>
-              <input name="currency" value="${settings.currency || "ETB"}" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
-            </div>
-            <div class="sm:col-span-2">
-              <label class="text-xs text-slate-500 block mb-1">Invoice & Statement Footer Note</label>
-              <input name="receiptFooter" value="${settings.receiptFooter || ""}" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
-            </div>
-            <div class="sm:col-span-2">
-              <label class="text-xs text-slate-500 block mb-1">Upload Custom Logo (PNG/JPG)</label>
-              <input type="file" accept="image/*" onchange="handleLogoUpload(event)" class="w-full p-2 border border-slate-300 rounded-lg text-xs bg-slate-50" />
+        <form onsubmit="saveSystemSettings(event)" class="silver-card p-4 space-y-3">
+          <button type="button" onclick="toggleCollapsible('sec1')" class="collapsible-header">
+            <span>1. Company Profile, Currency & Branding</span>
+            <span>${collapsibleState.sec1 ? "−" : "+"}</span>
+          </button>
+          <div class="collapsible-body ${collapsibleState.sec1 ? "" : "hidden"} space-y-3 pt-2">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="text-xs text-slate-500 block mb-1">Company Name</label>
+                <input name="companyName" value="${settings.companyName}" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
+              </div>
+              <div>
+                <label class="text-xs text-slate-500 block mb-1">Phone Number</label>
+                <input name="companyPhone" value="${settings.companyPhone}" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
+              </div>
+              <div>
+                <label class="text-xs text-slate-500 block mb-1">Address</label>
+                <input name="companyAddress" value="${settings.companyAddress}" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
+              </div>
+              <div>
+                <label class="text-xs text-slate-500 block mb-1">Currency Code (e.g. ETB, USD)</label>
+                <input name="currency" value="${settings.currency || "ETB"}" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
+              </div>
+              <div class="sm:col-span-2">
+                <label class="text-xs text-slate-500 block mb-1">Invoice & Statement Footer Note</label>
+                <input name="receiptFooter" value="${settings.receiptFooter || ""}" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
+              </div>
+              <div class="sm:col-span-2">
+                <label class="text-xs text-slate-500 block mb-1">Upload Custom Logo (PNG/JPG)</label>
+                <input type="file" accept="image/*" onchange="handleLogoUpload(event)" class="w-full p-2 border border-slate-300 rounded-lg text-xs bg-slate-50" />
+              </div>
             </div>
           </div>
 
-          <h3 class="text-sm font-bold text-slate-800 border-b border-slate-100 pb-2 pt-2">2. Business Rules & Role Security</h3>
-          <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
-            <div>
-              <label class="text-xs text-slate-500 block mb-1">Low Stock Threshold</label>
-              <input type="number" name="lowStockThreshold" value="${settings.lowStockThreshold}" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
-            </div>
-            <div>
-              <label class="text-xs text-slate-500 block mb-1">Credit Term (Days)</label>
-              <input type="number" min="1" name="defaultCreditDays" value="${settings.defaultCreditDays || 15}" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
-            </div>
-            <div>
-              <label class="text-xs text-slate-500 block mb-1">Admin Unlock PIN</label>
-              <input type="password" name="adminPin" value="${settings.adminPin || "1234"}" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
-            </div>
-            <div>
-              <label class="text-xs text-slate-500 block mb-1">Active User Role</label>
-              <select name="userRole" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm">
-                <option value="Admin" ${settings.userRole === "Admin" ? "selected" : ""}>Admin (Full Access)</option>
-                <option value="Sales" ${settings.userRole === "Sales" ? "selected" : ""}>Sales / Storekeeper</option>
-              </select>
-            </div>
+          <div class="border-t border-slate-100 pt-2">
+            <button type="button" onclick="toggleCollapsible('sec2')" class="collapsible-header">
+              <span>2. Business Rules & Role Security</span>
+              <span>${collapsibleState.sec2 ? "−" : "+"}</span>
+            </button>
           </div>
-          <div class="flex flex-wrap gap-6 pt-1">
-            <label class="flex items-center gap-2 text-xs font-medium">
-              <input type="checkbox" name="enforceCreditLimit" ${settings.enforceCreditLimit ? "checked" : ""} /> Block Over-Credit Limit
-            </label>
-            <label class="flex items-center gap-2 text-xs font-medium">
-              <input type="checkbox" name="requireLogin" ${settings.requireLogin ? "checked" : ""} /> Require Login Screen
-            </label>
+          <div class="collapsible-body ${collapsibleState.sec2 ? "" : "hidden"} space-y-3 pt-1">
+            <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+              <div>
+                <label class="text-xs text-slate-500 block mb-1">Low Stock Threshold</label>
+                <input type="number" name="lowStockThreshold" value="${settings.lowStockThreshold}" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
+              </div>
+              <div>
+                <label class="text-xs text-slate-500 block mb-1">Credit Term (Days)</label>
+                <input type="number" min="1" name="defaultCreditDays" value="${settings.defaultCreditDays || 15}" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
+              </div>
+              <div>
+                <label class="text-xs text-slate-500 block mb-1">Admin Unlock PIN</label>
+                <input type="password" name="adminPin" value="${settings.adminPin || "1234"}" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
+              </div>
+              <div>
+                <label class="text-xs text-slate-500 block mb-1">Active User Role</label>
+                <select name="userRole" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm">
+                  <option value="Admin" ${settings.userRole === "Admin" ? "selected" : ""}>Admin (Full Access)</option>
+                  <option value="Sales" ${settings.userRole === "Sales" ? "selected" : ""}>Sales / Storekeeper</option>
+                </select>
+              </div>
+            </div>
+            <div class="flex flex-wrap gap-6 pt-1">
+              <label class="flex items-center gap-2 text-xs font-medium">
+                <input type="checkbox" name="enforceCreditLimit" ${settings.enforceCreditLimit ? "checked" : ""} /> Block Over-Credit Limit
+              </label>
+              <label class="flex items-center gap-2 text-xs font-medium">
+                <input type="checkbox" name="requireLogin" ${settings.requireLogin ? "checked" : ""} /> Require Login Screen
+              </label>
+            </div>
           </div>
 
-          <div class="flex justify-end pt-2">
+          <div class="flex justify-end pt-2 border-t border-slate-100">
             <button type="submit" class="gold-btn px-5 py-2.5 rounded-lg text-xs">${t("save")} Settings</button>
           </div>
         </form>
 
-        <div class="silver-card p-5 space-y-3">
-          <h3 class="text-sm font-bold text-slate-800">3. Full Data Backup & Restore (JSON)</h3>
-          <p class="text-xs text-slate-500">Download a full JSON backup of all suppliers, products, distributors, dispatches, returns, and payments, or restore from a saved file.</p>
-          <div class="flex flex-wrap items-center gap-3">
-            <button type="button" onclick="exportFullBackup()" class="px-4 py-2 rounded-lg border border-slate-300 bg-white text-xs font-semibold hover:bg-slate-50">💾 Download Full JSON Backup</button>
-            <label class="px-4 py-2 rounded-lg border border-slate-300 bg-slate-50 text-xs font-semibold hover:bg-yellow-50 cursor-pointer">
-              📂 Restore JSON Backup
-              <input type="file" accept=".json,application/json" onchange="importFullBackup(event)" class="hidden" />
-            </label>
+        <div class="silver-card p-4 space-y-3">
+          <button type="button" onclick="toggleCollapsible('sec3')" class="collapsible-header">
+            <span>3. Full Data Backup & Restore (JSON)</span>
+            <span>${collapsibleState.sec3 ? "−" : "+"}</span>
+          </button>
+          <div class="collapsible-body ${collapsibleState.sec3 ? "" : "hidden"} space-y-3 pt-2">
+            <p class="text-xs text-slate-500">Download a full JSON backup of all suppliers, products, distributors, dispatches, returns, and payments, or restore from a saved file.</p>
+            <div class="flex flex-wrap items-center gap-3">
+              <button type="button" onclick="exportFullBackup()" class="px-4 py-2 rounded-lg border border-slate-300 bg-white text-xs font-semibold hover:bg-slate-50">💾 Download Full JSON Backup</button>
+              <label class="px-4 py-2 rounded-lg border border-slate-300 bg-slate-50 text-xs font-semibold hover:bg-yellow-50 cursor-pointer">
+                📂 Restore JSON Backup
+                <input type="file" accept=".json,application/json" onchange="importFullBackup(event)" class="hidden" />
+              </label>
+            </div>
           </div>
         </div>
 
-        <div class="silver-card p-5 space-y-3">
-          <div class="flex justify-between items-center">
-            <h3 class="text-sm font-bold text-slate-800">4. Firebase Live Connection Config (JSON)</h3>
-            <span class="text-xs text-slate-500">Paste from Firebase Console</span>
-          </div>
-          <textarea id="firebaseConfigBox" rows="8" class="w-full font-mono text-xs p-3 bg-slate-900 text-emerald-300 rounded-xl">${savedCfg}</textarea>
-          <div class="flex justify-between items-center">
-            <button onclick="resetDemoData()" class="px-3.5 py-2 rounded-lg border border-rose-300 text-rose-600 text-xs font-semibold hover:bg-rose-50">Reset Local Demo Data</button>
-            <button onclick="saveFirebaseConfig()" class="gold-btn px-4 py-2 rounded-lg text-xs">Connect Firebase & Reload</button>
+        <div class="silver-card p-4 space-y-3">
+          <button type="button" onclick="toggleCollapsible('sec4')" class="collapsible-header">
+            <span>4. Firebase Live Connection Config (JSON)</span>
+            <span>${collapsibleState.sec4 ? "−" : "+"}</span>
+          </button>
+          <div class="collapsible-body ${collapsibleState.sec4 ? "" : "hidden"} space-y-3 pt-2">
+            <p class="text-xs text-slate-500">Connects this app to another Firebase project using custom JSON keys from Firebase Console.</p>
+            <textarea id="firebaseConfigBox" rows="8" class="w-full font-mono text-xs p-3 bg-slate-900 text-emerald-300 rounded-xl">${savedCfg}</textarea>
+            <div class="flex flex-wrap justify-between items-center gap-2">
+              <button onclick="resetDemoData()" class="px-3.5 py-2 rounded-lg border border-rose-300 text-rose-600 text-xs font-semibold hover:bg-rose-50">Reset Local Demo Data</button>
+              <button onclick="saveFirebaseConfig()" class="gold-btn px-4 py-2 rounded-lg text-xs">Connect Firebase & Reload</button>
+            </div>
           </div>
         </div>
       </div>
