@@ -21,19 +21,11 @@ import { firebaseConfig as fileConfig } from "./firebase-config.js";
 
 // App State
 let currentLang = localStorage.getItem("hy_lang") || "en";
-let currentTab = localStorage.getItem("hy_active_tab") || "dashboard";
+let currentTab = "dashboard";
 let db = null;
 let auth = null;
 let isFirebaseConnected = false;
 let currentUser = null;
-
-// Collapsible Settings State (Firebase config collapsed by default)
-const collapsibleState = {
-  sec1: false,
-  sec2: false,
-  sec3: false,
-  sec4: false
-};
 
 // Settings State
 const defaultSettings = {
@@ -47,7 +39,7 @@ const defaultSettings = {
   enforceCreditLimit: true,
   requireLogin: false,
   adminPin: "1234",
-  userRole: "Admin",
+  userRole: "Admin", // Admin or Sales
   logoBase64: ""
 };
 
@@ -68,12 +60,11 @@ let searchQuery = "";
 let filterDateFrom = "";
 let filterDateTo = "";
 let filterStatus = "ALL";
-let creditFilterMode = "ALL";
+let creditFilterMode = "ALL"; // ALL, OVERDUE, DUE_SOON
 let creditSearchQuery = "";
 let creditZoneFilter = "ALL";
 let reportDateFrom = "";
 let reportDateTo = "";
-let reportSelectedMonth = "";
 let selectedStatementDistributorId = "";
 
 // Bilingual Dictionary
@@ -130,8 +121,7 @@ const i18n = {
     today: "Today",
     thisWeek: "This Week",
     thisMonth: "This Month",
-    allTime: "All Time",
-    selectMonth: "Select Month"
+    allTime: "All Time"
   },
   am: {
     appSubtitle: "የአከፋፋዮች እና ስርጭት ሲስተም",
@@ -185,13 +175,12 @@ const i18n = {
     today: "ዛሬ",
     thisWeek: "ይህ ሳምንት",
     thisMonth: "ይህ ወር",
-    allTime: "ሁሉም ጊዜ",
-    selectMonth: "ወር ይምረጡ"
+    allTime: "ሁሉም ጊዜ"
   }
 };
 
 function t(key) {
-  return i18n[currentLang]?.[key] || key;
+  return i18n[currentLang][key] || key;
 }
 
 function fmt(num) {
@@ -341,6 +330,7 @@ function getActiveFirebaseConfig() {
   return fileConfig;
 }
 
+// Initialize App & Firebase
 function initDataLayer() {
   const cfg = getActiveFirebaseConfig();
   if (cfg && cfg.apiKey && cfg.apiKey !== "YOUR_API_KEY") {
@@ -381,10 +371,10 @@ function initDataLayer() {
 }
 
 function showLoginScreen() {
-  document.getElementById("loginOverlay")?.classList.remove("hidden");
+  document.getElementById("loginOverlay").classList.remove("hidden");
 }
 function hideLoginScreen() {
-  document.getElementById("loginOverlay")?.classList.add("hidden");
+  document.getElementById("loginOverlay").classList.add("hidden");
 }
 
 window.handleLogin = async function(e) {
@@ -440,11 +430,6 @@ window.requestAdminUnlock = function() {
   } else {
     alert("Incorrect PIN.");
   }
-};
-
-window.toggleCollapsible = function(key) {
-  collapsibleState[key] = !collapsibleState[key];
-  renderMainContent();
 };
 
 function subscribeToCollections() {
@@ -553,36 +538,19 @@ function updateConnectionBadge() {
   }
 }
 
-function syncActiveTabUI() {
-  localStorage.setItem("hy_active_tab", currentTab);
-  document.querySelectorAll(".nav-item").forEach(el => {
-    el.classList.toggle("active", el.dataset.tab === currentTab);
-  });
-  document.querySelectorAll(".mobile-nav-item").forEach(el => {
-    el.classList.toggle("active", el.dataset.tab === currentTab);
-  });
-  const ctx = document.getElementById("pageContext");
-  if (ctx) {
-    ctx.textContent = t(currentTab);
-  }
-}
-
 window.setLanguage = function(lang) {
   currentLang = lang;
   localStorage.setItem("hy_lang", lang);
-  const btnEn = document.getElementById("btn-en");
-  const btnAm = document.getElementById("btn-am");
-  if (btnEn) btnEn.classList.toggle("selected", lang === "en");
-  if (btnAm) btnAm.classList.toggle("selected", lang === "am");
+  document.getElementById("btn-en").className = lang === "en" ? "px-2.5 py-1 rounded-md text-xs font-bold bg-yellow-400 text-slate-900" : "px-2.5 py-1 rounded-md text-xs font-medium text-slate-600";
+  document.getElementById("btn-am").className = lang === "am" ? "px-2.5 py-1 rounded-md text-xs font-bold bg-yellow-400 text-slate-900" : "px-2.5 py-1 rounded-md text-xs font-medium text-slate-600";
   renderAll();
 };
 
 window.switchTab = function(tab) {
   currentTab = tab;
-  document.body.classList.remove("sidebar-open");
-  syncActiveTabUI();
+  document.querySelectorAll(".nav-item").forEach(el => el.classList.toggle("active", el.dataset.tab === tab));
+  document.querySelectorAll(".mobile-nav-item").forEach(el => el.classList.toggle("active", el.dataset.tab === tab));
   renderMainContent();
-  window.scrollTo({ top: 0, behavior: "smooth" });
 };
 
 window.updateFilters = function() {
@@ -607,33 +575,12 @@ window.updateCreditSearchFilters = function() {
 window.updateReportDates = function() {
   reportDateFrom = document.getElementById("reportFromInput")?.value || "";
   reportDateTo = document.getElementById("reportToInput")?.value || "";
-  reportSelectedMonth = "";
-  renderMainContent();
-};
-
-window.applyReportMonth = function(monthVal) {
-  reportSelectedMonth = monthVal || "";
-  if (!monthVal) {
-    reportDateFrom = "";
-    reportDateTo = "";
-    renderMainContent();
-    return;
-  }
-  const [yearStr, monthStr] = monthVal.split("-");
-  const year = Number(yearStr);
-  const monthIdx = Number(monthStr) - 1;
-  if (!year || monthIdx < 0) return;
-  const firstDay = new Date(year, monthIdx, 1).toISOString().split("T")[0];
-  const lastDay = new Date(year, monthIdx + 1, 0).toISOString().split("T")[0];
-  reportDateFrom = firstDay;
-  reportDateTo = lastDay;
   renderMainContent();
 };
 
 window.applyReportPreset = function(preset) {
   const now = new Date();
   const today = now.toISOString().split("T")[0];
-  reportSelectedMonth = "";
   if (preset === "TODAY") {
     reportDateFrom = today;
     reportDateTo = today;
@@ -646,7 +593,6 @@ window.applyReportPreset = function(preset) {
     const start = new Date(now.getFullYear(), now.getMonth(), 1);
     reportDateFrom = start.toISOString().split("T")[0];
     reportDateTo = today;
-    reportSelectedMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
   } else {
     reportDateFrom = "";
     reportDateTo = "";
@@ -797,6 +743,7 @@ window.openSupplierStatement = function(supplierId) {
   `;
 };
 
+// Export CSV Helper
 window.exportToCSV = function(type) {
   let rows = [];
   if (type === "dispatches") {
@@ -852,6 +799,7 @@ window.exportToCSV = function(type) {
   URL.revokeObjectURL(url);
 };
 
+// Printable Receipt Modal
 window.printDispatchReceipt = function(dispatchId) {
   const d = state.dispatches.find(x => x.id === dispatchId);
   if (!d) return;
@@ -918,7 +866,6 @@ function renderAll() {
   document.querySelectorAll("[data-i18n]").forEach(el => {
     el.textContent = t(el.dataset.i18n);
   });
-  syncActiveTabUI();
   applyBranding();
   updateConnectionBadge();
 
@@ -1001,56 +948,43 @@ function renderMainContent() {
     const chartPoints = monthValues.map((v, i) => `${24 + i * 62},${142 - (v / maxMonthValue) * 108}`).join(" ");
     const chartArea = `24,142 ${chartPoints} ${24 + (monthValues.length - 1) * 62},142`;
     const kpi = (icon, label, value, hint, extraClass = "") => `
-      <div class="silver-card dashboard-kpi">
+      <div class="silver-card p-5 dashboard-kpi">
         <div class="kpi-icon ${extraClass}">${icon}</div>
-        <div class="kpi-copy">
-          <p class="kpi-label">${label}</p>
-          <p class="kpi-value">${value}</p>
-          <span class="kpi-hint">${hint}</span>
-        </div>
+        <div class="kpi-copy"><p class="text-xs font-medium text-slate-500">${label}</p><p class="text-2xl font-bold text-slate-900 mt-1">${value}</p><span class="kpi-hint">${hint}</span></div>
       </div>`;
-
     container.innerHTML = `
       <div class="dashboard-heading">
-        <div>
-          <p class="dashboard-overline">HY DISTRIBUTION OVERVIEW</p>
-          <h1>${t("dashboard")}</h1>
-          <p>Welcome back. Here's what's happening with your business.</p>
-        </div>
-        <div class="dashboard-date"><span>▦</span> ${now.toLocaleDateString("en", { month: "short", day: "numeric", year: "numeric" })}</div>
+        <div><p class="dashboard-overline">HY DISTRIBUTION OVERVIEW</p><h1>Dashboard</h1><p>Welcome back. Here's what's happening with your business.</p></div>
+        <div class="dashboard-date"><span>▦</span> ${now.toLocaleDateString("en",{month:"short",day:"numeric",year:"numeric"})}</div>
       </div>
-
-      <div class="modern-kpi-grid mb-5 dashboard-kpis">
-        ${kpi("▣", t("totalSales"), `${settings.currency} ${fmt(totalSales)}`, isAdmin ? `${t("grossProfit")}: ${settings.currency} ${fmt(grossProfit)}` : `${state.dispatches.length} dispatches`, "gold")}
-        ${kpi("⬡", t("availableStock"), `${totalStockUnits.toLocaleString()} ${t("units")}`, `${state.products.length} active SKUs`, "silver")}
-        ${kpi("♟", t("activeDistributors"), `${state.distributors.length}`, `${t("agents")} registered`, "gold")}
-        ${kpi("₵", t("unpaidCredit"), `${settings.currency} ${fmt(unpaidCredit)}`, `Outstanding receivables`, "silver")}
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-5 dashboard-kpis">
+        ${kpi("▣",t("totalSales"),`${settings.currency} ${fmt(totalSales)}`,isAdmin ? `${t("grossProfit")}: ${settings.currency} ${fmt(grossProfit)}` : `${state.dispatches.length} dispatches`,"gold")}
+        ${kpi("⬡",t("availableStock"),`${totalStockUnits.toLocaleString()} ${t("units")}`,`${state.products.length} active SKUs`,"silver")}
+        ${kpi("♟",t("activeDistributors"),`${state.distributors.length}`,`${t("agents")} registered`,"gold")}
+        ${kpi("₵",t("unpaidCredit"),`${settings.currency} ${fmt(unpaidCredit)}`,`Outstanding receivables`,"silver")}
       </div>
-
       <div class="dashboard-main-grid">
         <section class="silver-card p-5 sales-chart-card">
-          <div class="section-heading"><div><h2>Sales Overview</h2><p>Dispatch value for the last six months</p></div><span class="chart-period">Last 6 Months ⌄</span></div>
+          <div class="section-heading"><div><h2>Sales Overview</h2><p>Dispatch value for the last six months</p></div><span class="chart-period">Last 6 Months⌄</span></div>
           <div class="chart-wrap">
-            <div class="chart-y-labels"><span>${fmt(maxMonthValue)}</span><span>${fmt(maxMonthValue * .66)}</span><span>${fmt(maxMonthValue * .33)}</span><span>0</span></div>
+            <div class="chart-y-labels"><span>${fmt(maxMonthValue)}</span><span>${fmt(maxMonthValue*.66)}</span><span>${fmt(maxMonthValue*.33)}</span><span>0</span></div>
             <svg class="sales-chart" viewBox="0 0 380 170" role="img" aria-label="Sales trend for last six months">
               <defs><linearGradient id="salesFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="#F4C400" stop-opacity=".38"/><stop offset="100%" stop-color="#F4C400" stop-opacity=".02"/></linearGradient></defs>
               <path d="M24 34H354 M24 70H354 M24 106H354 M24 142H354" stroke="#ECEDEF" stroke-width="1" fill="none"/>
               <polygon points="${chartArea}" fill="url(#salesFill)"/>
               <polyline points="${chartPoints}" fill="none" stroke="#E8B600" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-              ${monthValues.map((v, i) => `<circle cx="${24 + i * 62}" cy="${142 - (v / maxMonthValue) * 108}" r="4" fill="#fff" stroke="#E8B600" stroke-width="2"/>`).join("")}
+              ${monthValues.map((v,i)=>`<circle cx="${24+i*62}" cy="${142-(v/maxMonthValue)*108}" r="4" fill="#fff" stroke="#E8B600" stroke-width="2"/>`).join("")}
             </svg>
-            <div class="chart-x-labels">${monthLabels.map(m => `<span>${m}</span>`).join("")}</div>
+            <div class="chart-x-labels">${monthLabels.map(m=>`<span>${m}</span>`).join("")}</div>
           </div>
           <div class="chart-footer"><span><i></i> Total dispatched sales</span><strong>${settings.currency} ${fmt(totalSales)}</strong></div>
         </section>
-
         <section class="silver-card p-5 stock-alert-card">
           <div class="section-heading"><div><h2>Stock Alert</h2><p>Inventory requiring attention</p></div><span class="alert-small-count">${lowStockItems.length}</span></div>
-          ${lowStockItems.length ? lowStockItems.map(p => `<div class="stock-alert-row"><span class="stock-alert-icon">!</span><div><b>${p.name}</b><small>Low stock · ${p.stockQty} remaining</small></div></div>`).join("") : `<div class="empty-alert"><span>✓</span><b>Stock levels look good</b><small>No products below the alert threshold.</small></div>`}
+          ${lowStockItems.length ? lowStockItems.map(p=>`<div class="stock-alert-row"><span class="stock-alert-icon">!</span><div><b>${p.name}</b><small>Low stock · ${p.stockQty} remaining</small></div></div>`).join("") : `<div class="empty-alert"><span>✓</span><b>Stock levels look good</b><small>No products below the alert threshold.</small></div>`}
           <button class="text-link" onclick="switchTab('products')">View inventory →</button>
         </section>
       </div>
-
       <div class="dashboard-lower-grid">
         <section class="silver-card p-5">
           <div class="section-heading"><div><h2>Quick Actions</h2><p>Common tasks for your daily operations</p></div></div>
@@ -1061,13 +995,11 @@ function renderMainContent() {
             <button onclick="switchTab('reports')" class="quick-action"><span class="quick-action-icon silver">▥</span><b>View Reports</b><small>Analyze performance</small></button>
           </div>
         </section>
-
         <section class="silver-card p-5 recent-activity-card">
           <div class="section-heading"><div><h2>Recent Activity</h2><p>Latest dispatch updates</p></div><button class="text-link" onclick="switchTab('dispatch')">View all →</button></div>
-          ${state.dispatches.slice(0, 4).length ? state.dispatches.slice(0, 4).map(d => `<div class="activity-row"><span class="activity-dot">✓</span><div><b>${d.distributorName || "Distributor"}</b><small>${d.dispatchCode || "Dispatch"} · ${d.status || "Recorded"}</small></div><strong>${settings.currency} ${fmt(d.totalAmount || 0)}</strong></div>`).join("") : `<div class="empty-alert"><span>↗</span><b>No activity yet</b><small>Your recent dispatches will appear here.</small></div>`}
+          ${state.dispatches.slice(0,4).length ? state.dispatches.slice(0,4).map(d=>`<div class="activity-row"><span class="activity-dot">✓</span><div><b>${d.distributorName || "Distributor"}</b><small>${d.dispatchCode || "Dispatch"} · ${d.status || "Recorded"}</small></div><strong>${settings.currency} ${fmt(d.totalAmount || 0)}</strong></div>`).join("") : `<div class="empty-alert"><span>↗</span><b>No activity yet</b><small>Your recent dispatches will appear here.</small></div>`}
         </section>
       </div>
-
       <section class="silver-card p-5 dashboard-recent-table">
         <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div><h2 class="text-base font-bold text-slate-900">${t("recentDispatches")}</h2><p class="text-xs text-slate-500 mt-1">Latest transactions across your distribution network</p></div>
@@ -1101,17 +1033,22 @@ function renderMainContent() {
           <button onclick="openModal('stockIn')" class="gold-btn px-3.5 py-2 rounded-lg text-xs">${t("newStockIn")}</button>
         </div>
       </div>
-      <div class="modern-cards-grid mb-6">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
         ${state.suppliers.map(s => `
-          <div class="silver-card p-3.5 flex flex-col justify-between gap-2.5">
-            <div>
-              <h3 class="font-bold text-slate-900 text-xs">${s.name}</h3>
-              <p class="text-[11px] text-slate-500">${s.phone}</p>
-              <p class="text-[11px] font-bold mt-1 ${s.balanceOwed > 0 ? 'text-rose-600' : 'text-emerald-600'}">${settings.currency} ${fmt(s.balanceOwed)}</p>
+          <div class="silver-card p-4 flex flex-col justify-between gap-3">
+            <div class="flex justify-between items-start">
+              <div>
+                <h3 class="font-bold text-slate-900">${s.name}</h3>
+                <p class="text-xs text-slate-500">${s.phone} • ${s.address}</p>
+              </div>
+              <div class="text-right">
+                <p class="text-xs text-slate-500">Payable Balance</p>
+                <p class="font-bold text-sm ${s.balanceOwed > 0 ? 'text-rose-600' : 'text-emerald-600'}">${settings.currency} ${fmt(s.balanceOwed)}</p>
+              </div>
             </div>
-            <div class="pt-2 border-t border-slate-100 flex flex-wrap gap-1">
-              <button onclick="openSupplierStatement('${s.id}')" class="px-2 py-1 rounded border border-slate-300 text-[10px] font-semibold">📄</button>
-              <button onclick="openModal('supplierPayment', '${s.id}')" class="gold-btn px-2 py-1 rounded text-[10px]">Pay</button>
+            <div class="pt-2 border-t border-slate-100 flex justify-end gap-2">
+              <button onclick="openSupplierStatement('${s.id}')" class="px-2.5 py-1 rounded-lg border border-slate-300 text-xs font-semibold hover:bg-slate-50">📄 ${t("statement")}</button>
+              <button onclick="openModal('supplierPayment', '${s.id}')" class="gold-btn px-3 py-1 rounded-lg text-xs">${t("paySupplier")}</button>
             </div>
           </div>
         `).join("")}
@@ -1189,19 +1126,35 @@ function renderMainContent() {
           <button onclick="openModal('distributor')" class="gold-btn px-4 py-2 rounded-lg text-xs">${t("addDistributor")}</button>
         </div>
       </div>
-      <div class="modern-cards-grid">
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         ${state.distributors.map(d => {
           const pct = d.creditLimit > 0 ? Math.min(100, Math.round((d.currentBalance / d.creditLimit) * 100)) : 0;
           return `
-          <div class="silver-card p-3.5 flex flex-col justify-between">
+          <div class="silver-card p-5 flex flex-col justify-between">
             <div>
-              <h3 class="font-bold text-slate-900 text-xs">${d.name}</h3>
-              <p class="text-[10px] text-slate-500 mt-0.5">${d.zone}</p>
-              <p class="text-xs font-bold mt-1.5 ${d.currentBalance > 0 ? 'text-rose-600' : 'text-emerald-600'}">${fmt(d.currentBalance)}</p>
-              <p class="text-[10px] text-slate-500">Lim: ${fmt(d.creditLimit)} (${pct}%)</p>
+              <div class="flex justify-between items-start">
+                <div>
+                  <h3 class="font-bold text-slate-900">${d.name}</h3>
+                  <p class="text-xs text-slate-500 mt-0.5">${d.zone} • ${d.phone}</p>
+                </div>
+                <span class="px-2 py-0.5 rounded text-xs font-semibold ${pct >= 90 ? 'bg-rose-100 text-rose-700' : pct >= 75 ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}">${pct}% Credit Used</span>
+              </div>
+              <div class="w-full bg-slate-100 h-1.5 rounded-full mt-3 overflow-hidden">
+                <div class="h-full ${pct >= 90 ? 'bg-rose-500' : pct >= 75 ? 'bg-amber-500' : 'bg-yellow-400'}" style="width: ${pct}%"></div>
+              </div>
+              <div class="mt-3 pt-3 border-t border-slate-100 flex justify-between text-xs">
+                <div>
+                  <span class="text-slate-500 block">Credit Limit</span>
+                  <span class="font-semibold text-slate-800">${fmt(d.creditLimit)}</span>
+                </div>
+                <div class="text-right">
+                  <span class="text-slate-500 block">Current Balance</span>
+                  <span class="font-bold ${d.currentBalance > 0 ? 'text-rose-600' : 'text-emerald-600'}">${fmt(d.currentBalance)}</span>
+                </div>
+              </div>
             </div>
-            <div class="mt-2.5 pt-2 border-t border-slate-100">
-              <button onclick="openDistributorStatement('${d.id}')" class="w-full py-1 rounded border border-slate-300 text-[10px] font-semibold hover:bg-yellow-50">📄 ${t("statement")}</button>
+            <div class="mt-4 pt-2 border-t border-slate-100 flex justify-end">
+              <button onclick="openDistributorStatement('${d.id}')" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold hover:bg-yellow-50">📄 ${t("statement")}</button>
             </div>
           </div>`;
         }).join("")}
@@ -1343,26 +1296,26 @@ function renderMainContent() {
         </div>
       </div>
 
-      <div class="modern-cards-grid mb-5">
-        <div class="silver-card summary-grid-card">
-          <p class="summary-label">Credit Due</p>
-          <p class="summary-value text-rose-600">${settings.currency} ${fmt(totalCreditUsed)}</p>
-          <span class="summary-sub">${debtors.length} open</span>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
+        <div class="silver-card p-4">
+          <p class="text-xs text-slate-500 uppercase">Total Credit Extended (Due)</p>
+          <p class="text-xl font-extrabold text-rose-600 mt-1">${settings.currency} ${fmt(totalCreditUsed)}</p>
+          <span class="text-[11px] text-slate-500">${debtors.length} distributors with open balance</span>
         </div>
-        <div class="silver-card summary-grid-card">
-          <p class="summary-label">Overdue</p>
-          <p class="summary-value ${overdueCount > 0 ? 'text-rose-700' : 'text-emerald-700'}">${overdueCount}</p>
-          <span class="summary-sub">Past due</span>
+        <div class="silver-card p-4">
+          <p class="text-xs text-slate-500 uppercase">Overdue Accounts</p>
+          <p class="text-xl font-extrabold ${overdueCount > 0 ? 'text-rose-700' : 'text-emerald-700'} mt-1">${overdueCount} Overdue</p>
+          <span class="text-[11px] text-slate-500">Past due date alert</span>
         </div>
-        <div class="silver-card summary-grid-card">
-          <p class="summary-label">Credit Limit</p>
-          <p class="summary-value text-slate-900">${settings.currency} ${fmt(totalCreditLimit)}</p>
-          <span class="summary-sub">${state.distributors.length} agents</span>
+        <div class="silver-card p-4">
+          <p class="text-xs text-slate-500 uppercase">Total Credit Ceiling</p>
+          <p class="text-xl font-extrabold text-slate-900 mt-1">${settings.currency} ${fmt(totalCreditLimit)}</p>
+          <span class="text-[11px] text-slate-500">Across ${state.distributors.length} agents</span>
         </div>
-        <div class="silver-card summary-grid-card">
-          <p class="summary-label">Remaining</p>
-          <p class="summary-value text-emerald-700">${settings.currency} ${fmt(totalAvailCredit)}</p>
-          <span class="summary-sub">Available</span>
+        <div class="silver-card p-4">
+          <p class="text-xs text-slate-500 uppercase">Remaining Credit Room</p>
+          <p class="text-xl font-extrabold text-emerald-700 mt-1">${settings.currency} ${fmt(totalAvailCredit)}</p>
+          <span class="text-[11px] text-slate-500">Available before limit</span>
         </div>
       </div>
 
@@ -1507,18 +1460,21 @@ function renderMainContent() {
       .filter(d => getDistributorCreditSummary(d).isOverdue)
       .reduce((s, d) => s + Number(d.currentBalance || 0), 0);
 
+    // Payment method breakdown (collections)
     const methodTotals = {};
     distPayments.forEach(p => {
       const m = p.method || "Cash";
       methodTotals[m] = (methodTotals[m] || 0) + Number(p.amount || 0);
     });
 
+    // Top Distributors by sales in selected period
     const byDist = {};
     rDispatches.forEach(d => {
       byDist[d.distributorName] = (byDist[d.distributorName] || 0) + Number(d.totalAmount || 0);
     });
     const rankedDist = Object.entries(byDist).sort((a, b) => b[1] - a[1]);
 
+    // Product Profitability Breakdown across filtered dispatches
     const productStats = {};
     rDispatches.forEach(d => {
       const items = d.items || [{ productName: d.productName || "Item", qty: d.qty || 1, unitPrice: d.totalAmount / (d.qty || 1), costPrice: (d.totalCost || 0) / (d.qty || 1), subtotal: d.totalAmount }];
@@ -1550,55 +1506,51 @@ function renderMainContent() {
       </div>
 
       <div id="printArea" class="space-y-5">
-        <div class="silver-card p-4 space-y-3 no-print">
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div class="silver-card p-4 flex flex-wrap items-end justify-between gap-3 no-print">
+          <div class="flex flex-wrap items-end gap-3">
             <div>
-              <label class="text-[11px] font-semibold text-slate-600 block mb-1">${t("selectMonth")}</label>
-              <input id="reportMonthInput" onchange="applyReportMonth(this.value)" value="${reportSelectedMonth}" type="month" class="w-full p-2 border border-slate-300 rounded-lg text-xs bg-white" />
+              <label class="text-[11px] text-slate-500 block mb-1">From Date</label>
+              <input id="reportFromInput" onchange="updateReportDates()" value="${reportDateFrom}" type="date" class="p-2 border border-slate-300 rounded-lg text-xs" />
             </div>
             <div>
-              <label class="text-[11px] font-semibold text-slate-600 block mb-1">From Date</label>
-              <input id="reportFromInput" onchange="updateReportDates()" value="${reportDateFrom}" type="date" class="w-full p-2 border border-slate-300 rounded-lg text-xs bg-white" />
-            </div>
-            <div>
-              <label class="text-[11px] font-semibold text-slate-600 block mb-1">To Date</label>
-              <input id="reportToInput" onchange="updateReportDates()" value="${reportDateTo}" type="date" class="w-full p-2 border border-slate-300 rounded-lg text-xs bg-white" />
+              <label class="text-[11px] text-slate-500 block mb-1">To Date</label>
+              <input id="reportToInput" onchange="updateReportDates()" value="${reportDateTo}" type="date" class="p-2 border border-slate-300 rounded-lg text-xs" />
             </div>
           </div>
           <div class="flex flex-wrap gap-1.5">
-            <button onclick="applyReportPreset('TODAY')" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-medium hover:bg-yellow-50">${t("today")}</button>
-            <button onclick="applyReportPreset('WEEK')" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-medium hover:bg-yellow-50">${t("thisWeek")}</button>
-            <button onclick="applyReportPreset('MONTH')" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-medium hover:bg-yellow-50">${t("thisMonth")}</button>
-            <button onclick="applyReportPreset('ALL')" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-medium hover:bg-slate-50">${t("allTime")}</button>
+            <button onclick="applyReportPreset('TODAY')" class="px-3 py-2 rounded-lg border border-slate-300 text-xs font-medium hover:bg-yellow-50">${t("today")}</button>
+            <button onclick="applyReportPreset('WEEK')" class="px-3 py-2 rounded-lg border border-slate-300 text-xs font-medium hover:bg-yellow-50">${t("thisWeek")}</button>
+            <button onclick="applyReportPreset('MONTH')" class="px-3 py-2 rounded-lg border border-slate-300 text-xs font-medium hover:bg-yellow-50">${t("thisMonth")}</button>
+            <button onclick="applyReportPreset('ALL')" class="px-3 py-2 rounded-lg border border-slate-300 text-xs font-medium hover:bg-slate-50">${t("allTime")}</button>
           </div>
         </div>
 
-        <div class="modern-cards-grid">
-          <div class="silver-card summary-grid-card">
-            <p class="summary-label">Sales</p>
-            <p class="summary-value text-slate-900">${settings.currency} ${fmt(periodSales)}</p>
-            <span class="summary-sub">Net: ${fmt(periodNetSales)}</span>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="silver-card p-4">
+            <p class="text-xs text-slate-500 uppercase">Period Gross / Net Sales</p>
+            <p class="text-xl font-extrabold text-slate-900 mt-1">${settings.currency} ${fmt(periodSales)}</p>
+            <span class="text-[11px] text-slate-500">Net after returns: ${settings.currency} ${fmt(periodNetSales)}</span>
           </div>
-          <div class="silver-card summary-grid-card">
-            <p class="summary-label">Collected</p>
-            <p class="summary-value text-emerald-700">${settings.currency} ${fmt(periodCollected)}</p>
-            <span class="summary-sub">${distPayments.length} rcpts</span>
+          <div class="silver-card p-4">
+            <p class="text-xs text-slate-500 uppercase">Cash Collected</p>
+            <p class="text-xl font-extrabold text-emerald-700 mt-1">${settings.currency} ${fmt(periodCollected)}</p>
+            <span class="text-[11px] text-slate-500">${distPayments.length} receipts collected</span>
           </div>
-          <div class="silver-card summary-grid-card">
-            <p class="summary-label">Stock Cost</p>
-            <p class="summary-value text-slate-900">${settings.currency} ${fmt(stockValuation)}</p>
-            <span class="summary-sub">Over: ${fmt(totalOverdueAmount)}</span>
+          <div class="silver-card p-4">
+            <p class="text-xs text-slate-500 uppercase">Warehouse Stock Value (Cost)</p>
+            <p class="text-xl font-extrabold text-slate-900 mt-1">${settings.currency} ${fmt(stockValuation)}</p>
+            <span class="text-[11px] text-slate-500">Overdue Credit: ${settings.currency} ${fmt(totalOverdueAmount)}</span>
           </div>
           ${isAdmin ? `
-          <div class="silver-card summary-grid-card">
-            <p class="summary-label">Gross Profit</p>
-            <p class="summary-value text-amber-700">${settings.currency} ${fmt(periodProfit)}</p>
-            <span class="summary-sub">${periodSales > 0 ? ((periodProfit / periodSales) * 100).toFixed(1) : "0.0"}%</span>
+          <div class="silver-card p-4">
+            <p class="text-xs text-slate-500 uppercase">Period Gross Profit</p>
+            <p class="text-xl font-extrabold text-amber-700 mt-1">${settings.currency} ${fmt(periodProfit)}</p>
+            <span class="text-[11px] text-slate-500">Margin: ${periodSales > 0 ? ((periodProfit / periodSales) * 100).toFixed(1) : "0.0"}%</span>
           </div>` : `
-          <div class="silver-card summary-grid-card">
-            <p class="summary-label">Dispatches</p>
-            <p class="summary-value text-slate-900">${rDispatches.length}</p>
-            <span class="summary-sub">Ret: ${rReturns.length}</span>
+          <div class="silver-card p-4">
+            <p class="text-xs text-slate-500 uppercase">Dispatches Count</p>
+            <p class="text-xl font-extrabold text-slate-900 mt-1">${rDispatches.length}</p>
+            <span class="text-[11px] text-slate-500">Returns: ${rReturns.length}</span>
           </div>`}
         </div>
 
@@ -1706,115 +1658,95 @@ function renderMainContent() {
 
     const savedCfg = localStorage.getItem("hy_custom_firebase") || JSON.stringify(fileConfig, null, 2);
     container.innerHTML = `
-      <div class="max-w-3xl space-y-4">
+      <div class="max-w-3xl space-y-6">
         <h2 class="text-lg font-bold">${t("settingsTitle")}</h2>
 
-        <form onsubmit="saveSystemSettings(event)" class="silver-card p-4 space-y-3">
-          <button type="button" onclick="toggleCollapsible('sec1')" class="collapsible-header">
-            <span>1. Company Profile, Currency & Branding</span>
-            <span>${collapsibleState.sec1 ? "−" : "+"}</span>
-          </button>
-          <div class="collapsible-body ${collapsibleState.sec1 ? "" : "hidden"} space-y-3 pt-2">
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label class="text-xs text-slate-500 block mb-1">Company Name</label>
-                <input name="companyName" value="${settings.companyName}" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
-              </div>
-              <div>
-                <label class="text-xs text-slate-500 block mb-1">Phone Number</label>
-                <input name="companyPhone" value="${settings.companyPhone}" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
-              </div>
-              <div>
-                <label class="text-xs text-slate-500 block mb-1">Address</label>
-                <input name="companyAddress" value="${settings.companyAddress}" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
-              </div>
-              <div>
-                <label class="text-xs text-slate-500 block mb-1">Currency Code (e.g. ETB, USD)</label>
-                <input name="currency" value="${settings.currency || "ETB"}" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
-              </div>
-              <div class="sm:col-span-2">
-                <label class="text-xs text-slate-500 block mb-1">Invoice & Statement Footer Note</label>
-                <input name="receiptFooter" value="${settings.receiptFooter || ""}" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
-              </div>
-              <div class="sm:col-span-2">
-                <label class="text-xs text-slate-500 block mb-1">Upload Custom Logo (PNG/JPG)</label>
-                <input type="file" accept="image/*" onchange="handleLogoUpload(event)" class="w-full p-2 border border-slate-300 rounded-lg text-xs bg-slate-50" />
-              </div>
+        <form onsubmit="saveSystemSettings(event)" class="silver-card p-5 space-y-4">
+          <h3 class="text-sm font-bold text-slate-800 border-b border-slate-100 pb-2">1. Company Profile, Currency & Branding</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="text-xs text-slate-500 block mb-1">Company Name</label>
+              <input name="companyName" value="${settings.companyName}" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
+            </div>
+            <div>
+              <label class="text-xs text-slate-500 block mb-1">Phone Number</label>
+              <input name="companyPhone" value="${settings.companyPhone}" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
+            </div>
+            <div>
+              <label class="text-xs text-slate-500 block mb-1">Address</label>
+              <input name="companyAddress" value="${settings.companyAddress}" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
+            </div>
+            <div>
+              <label class="text-xs text-slate-500 block mb-1">Currency Code (e.g. ETB, USD)</label>
+              <input name="currency" value="${settings.currency || "ETB"}" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="text-xs text-slate-500 block mb-1">Invoice & Statement Footer Note</label>
+              <input name="receiptFooter" value="${settings.receiptFooter || ""}" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="text-xs text-slate-500 block mb-1">Upload Custom Logo (PNG/JPG)</label>
+              <input type="file" accept="image/*" onchange="handleLogoUpload(event)" class="w-full p-2 border border-slate-300 rounded-lg text-xs bg-slate-50" />
             </div>
           </div>
 
-          <div class="border-t border-slate-100 pt-2">
-            <button type="button" onclick="toggleCollapsible('sec2')" class="collapsible-header">
-              <span>2. Business Rules & Role Security</span>
-              <span>${collapsibleState.sec2 ? "−" : "+"}</span>
-            </button>
+          <h3 class="text-sm font-bold text-slate-800 border-b border-slate-100 pb-2 pt-2">2. Business Rules & Role Security</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+            <div>
+              <label class="text-xs text-slate-500 block mb-1">Low Stock Threshold</label>
+              <input type="number" name="lowStockThreshold" value="${settings.lowStockThreshold}" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
+            </div>
+            <div>
+              <label class="text-xs text-slate-500 block mb-1">Credit Term (Days)</label>
+              <input type="number" min="1" name="defaultCreditDays" value="${settings.defaultCreditDays || 15}" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
+            </div>
+            <div>
+              <label class="text-xs text-slate-500 block mb-1">Admin Unlock PIN</label>
+              <input type="password" name="adminPin" value="${settings.adminPin || "1234"}" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
+            </div>
+            <div>
+              <label class="text-xs text-slate-500 block mb-1">Active User Role</label>
+              <select name="userRole" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm">
+                <option value="Admin" ${settings.userRole === "Admin" ? "selected" : ""}>Admin (Full Access)</option>
+                <option value="Sales" ${settings.userRole === "Sales" ? "selected" : ""}>Sales / Storekeeper</option>
+              </select>
+            </div>
           </div>
-          <div class="collapsible-body ${collapsibleState.sec2 ? "" : "hidden"} space-y-3 pt-1">
-            <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
-              <div>
-                <label class="text-xs text-slate-500 block mb-1">Low Stock Threshold</label>
-                <input type="number" name="lowStockThreshold" value="${settings.lowStockThreshold}" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
-              </div>
-              <div>
-                <label class="text-xs text-slate-500 block mb-1">Credit Term (Days)</label>
-                <input type="number" min="1" name="defaultCreditDays" value="${settings.defaultCreditDays || 15}" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
-              </div>
-              <div>
-                <label class="text-xs text-slate-500 block mb-1">Admin Unlock PIN</label>
-                <input type="password" name="adminPin" value="${settings.adminPin || "1234"}" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
-              </div>
-              <div>
-                <label class="text-xs text-slate-500 block mb-1">Active User Role</label>
-                <select name="userRole" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm">
-                  <option value="Admin" ${settings.userRole === "Admin" ? "selected" : ""}>Admin (Full Access)</option>
-                  <option value="Sales" ${settings.userRole === "Sales" ? "selected" : ""}>Sales / Storekeeper</option>
-                </select>
-              </div>
-            </div>
-            <div class="flex flex-wrap gap-6 pt-1">
-              <label class="flex items-center gap-2 text-xs font-medium">
-                <input type="checkbox" name="enforceCreditLimit" ${settings.enforceCreditLimit ? "checked" : ""} /> Block Over-Credit Limit
-              </label>
-              <label class="flex items-center gap-2 text-xs font-medium">
-                <input type="checkbox" name="requireLogin" ${settings.requireLogin ? "checked" : ""} /> Require Login Screen
-              </label>
-            </div>
+          <div class="flex flex-wrap gap-6 pt-1">
+            <label class="flex items-center gap-2 text-xs font-medium">
+              <input type="checkbox" name="enforceCreditLimit" ${settings.enforceCreditLimit ? "checked" : ""} /> Block Over-Credit Limit
+            </label>
+            <label class="flex items-center gap-2 text-xs font-medium">
+              <input type="checkbox" name="requireLogin" ${settings.requireLogin ? "checked" : ""} /> Require Login Screen
+            </label>
           </div>
 
-          <div class="flex justify-end pt-2 border-t border-slate-100">
+          <div class="flex justify-end pt-2">
             <button type="submit" class="gold-btn px-5 py-2.5 rounded-lg text-xs">${t("save")} Settings</button>
           </div>
         </form>
 
-        <div class="silver-card p-4 space-y-3">
-          <button type="button" onclick="toggleCollapsible('sec3')" class="collapsible-header">
-            <span>3. Full Data Backup & Restore (JSON)</span>
-            <span>${collapsibleState.sec3 ? "−" : "+"}</span>
-          </button>
-          <div class="collapsible-body ${collapsibleState.sec3 ? "" : "hidden"} space-y-3 pt-2">
-            <p class="text-xs text-slate-500">Download a full JSON backup of all suppliers, products, distributors, dispatches, returns, and payments, or restore from a saved file.</p>
-            <div class="flex flex-wrap items-center gap-3">
-              <button type="button" onclick="exportFullBackup()" class="px-4 py-2 rounded-lg border border-slate-300 bg-white text-xs font-semibold hover:bg-slate-50">💾 Download Full JSON Backup</button>
-              <label class="px-4 py-2 rounded-lg border border-slate-300 bg-slate-50 text-xs font-semibold hover:bg-yellow-50 cursor-pointer">
-                📂 Restore JSON Backup
-                <input type="file" accept=".json,application/json" onchange="importFullBackup(event)" class="hidden" />
-              </label>
-            </div>
+        <div class="silver-card p-5 space-y-3">
+          <h3 class="text-sm font-bold text-slate-800">3. Full Data Backup & Restore (JSON)</h3>
+          <p class="text-xs text-slate-500">Download a full JSON backup of all suppliers, products, distributors, dispatches, returns, and payments, or restore from a saved file.</p>
+          <div class="flex flex-wrap items-center gap-3">
+            <button type="button" onclick="exportFullBackup()" class="px-4 py-2 rounded-lg border border-slate-300 bg-white text-xs font-semibold hover:bg-slate-50">💾 Download Full JSON Backup</button>
+            <label class="px-4 py-2 rounded-lg border border-slate-300 bg-slate-50 text-xs font-semibold hover:bg-yellow-50 cursor-pointer">
+              📂 Restore JSON Backup
+              <input type="file" accept=".json,application/json" onchange="importFullBackup(event)" class="hidden" />
+            </label>
           </div>
         </div>
 
-        <div class="silver-card p-4 space-y-3">
-          <button type="button" onclick="toggleCollapsible('sec4')" class="collapsible-header">
-            <span>4. Firebase Live Connection Config (JSON)</span>
-            <span>${collapsibleState.sec4 ? "−" : "+"}</span>
-          </button>
-          <div class="collapsible-body ${collapsibleState.sec4 ? "" : "hidden"} space-y-3 pt-2">
-            <p class="text-xs text-slate-500">Connects this app to another Firebase project using custom JSON keys from Firebase Console.</p>
-            <textarea id="firebaseConfigBox" rows="8" class="w-full font-mono text-xs p-3 bg-slate-900 text-emerald-300 rounded-xl">${savedCfg}</textarea>
-            <div class="flex flex-wrap justify-between items-center gap-2">
-              <button onclick="resetDemoData()" class="px-3.5 py-2 rounded-lg border border-rose-300 text-rose-600 text-xs font-semibold hover:bg-rose-50">Reset Local Demo Data</button>
-              <button onclick="saveFirebaseConfig()" class="gold-btn px-4 py-2 rounded-lg text-xs">Connect Firebase & Reload</button>
-            </div>
+        <div class="silver-card p-5 space-y-3">
+          <div class="flex justify-between items-center">
+            <h3 class="text-sm font-bold text-slate-800">4. Firebase Live Connection Config (JSON)</h3>
+            <span class="text-xs text-slate-500">Paste from Firebase Console</span>
+          </div>
+          <textarea id="firebaseConfigBox" rows="8" class="w-full font-mono text-xs p-3 bg-slate-900 text-emerald-300 rounded-xl">${savedCfg}</textarea>
+          <div class="flex justify-between items-center">
+            <button onclick="resetDemoData()" class="px-3.5 py-2 rounded-lg border border-rose-300 text-rose-600 text-xs font-semibold hover:bg-rose-50">Reset Local Demo Data</button>
+            <button onclick="saveFirebaseConfig()" class="gold-btn px-4 py-2 rounded-lg text-xs">Connect Firebase & Reload</button>
           </div>
         </div>
       </div>
@@ -1915,6 +1847,7 @@ window.resetDemoData = function() {
   }
 };
 
+// Multi-Item Dispatch Builder State
 let dispatchCart = [];
 
 window.addDispatchLine = function() {
@@ -1959,6 +1892,7 @@ function renderDispatchCart() {
   if (totalEl) totalEl.textContent = `${settings.currency} ${fmt(grandTotal)}`;
 }
 
+// Modals
 window.openModal = function(type, preselectId = "") {
   const modal = document.getElementById("modalOverlay");
   const body = document.getElementById("modalContent");
@@ -2159,9 +2093,10 @@ window.openModal = function(type, preselectId = "") {
 };
 
 window.closeModal = function() {
-  document.getElementById("modalOverlay")?.classList.add("hidden");
+  document.getElementById("modalOverlay").classList.add("hidden");
 };
 
+// Submissions
 window.submitSupplier = async function(e) {
   e.preventDefault();
   const fd = new FormData(e.target);
@@ -2313,6 +2248,7 @@ window.submitPayment = async function(e) {
     createdAt: isFirebaseConnected ? serverTimestamp() : Date.now()
   };
 
+  // FIFO allocation to oldest open dispatches for this distributor
   let remainingToApply = amount;
   const openDispatches = state.dispatches
     .filter(d => d.distributorId === dist.id && Number(d.balanceDue || 0) > 0)
@@ -2389,7 +2325,6 @@ window.submitFollowUp = async function(e, distributorId) {
 };
 
 document.addEventListener("DOMContentLoaded", () => {
-  syncActiveTabUI();
   initDataLayer();
   setLanguage(currentLang);
 });
