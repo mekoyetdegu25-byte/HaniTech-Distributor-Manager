@@ -28,18 +28,22 @@ let isFirebaseConnected = false;
 let currentUser = null;
 
 // Settings State
-const settings = JSON.parse(localStorage.getItem("hy_settings") || "null") || {
+const defaultSettings = {
   companyName: "HY Distribution Enterprise",
   companyPhone: "+251 911 000 000",
   companyAddress: "Addis Ababa, Ethiopia",
   currency: "ETB",
+  receiptFooter: "Thank you for your business! Goods sold are subject to company return policy.",
   lowStockThreshold: 100,
   defaultCreditDays: 15,
   enforceCreditLimit: true,
   requireLogin: false,
+  adminPin: "1234",
   userRole: "Admin", // Admin or Sales
   logoBase64: ""
 };
+
+const settings = Object.assign({}, defaultSettings, JSON.parse(localStorage.getItem("hy_settings") || "null") || {});
 
 const state = {
   suppliers: [],
@@ -57,6 +61,8 @@ let filterDateFrom = "";
 let filterDateTo = "";
 let filterStatus = "ALL";
 let creditFilterMode = "ALL"; // ALL, OVERDUE, DUE_SOON
+let creditSearchQuery = "";
+let creditZoneFilter = "ALL";
 let reportDateFrom = "";
 let reportDateTo = "";
 let selectedStatementDistributorId = "";
@@ -84,6 +90,7 @@ const i18n = {
     newStockIn: "+ Stock-In",
     newReturn: "+ Record Return",
     recordPayment: "+ Record Payment",
+    paySupplier: "+ Pay Supplier",
     addSupplier: "+ Add Supplier",
     addProduct: "+ Add Product",
     addDistributor: "+ Add Distributor",
@@ -96,18 +103,25 @@ const i18n = {
     creditTitle: "Credit Ledger & Receivables",
     paymentHistory: "Payments & Collections",
     reportsTitle: "Business & Financial Reports",
-    settingsTitle: "System & Firebase Settings",
+    settingsTitle: "System, Security & Backup Settings",
     exportCsv: "Export CSV",
     printReceipt: "Print / PDF",
-    lowStockAlerts: "Low Stock Alerts",
-    noAlerts: "All stock levels are healthy.",
+    lowStockAlerts: "System Alerts",
+    noAlerts: "All stock & credit levels are healthy.",
     statusConnected: "Firebase Live Connected",
     statusDemo: "Demo Mode (Local Storage)",
     units: "Units",
     agents: "Agents",
     save: "Save",
     cancel: "Cancel",
-    logout: "Sign Out"
+    logout: "Sign Out",
+    activeRoleLabel: "Role:",
+    statement: "Statement",
+    followUp: "Follow-up",
+    today: "Today",
+    thisWeek: "This Week",
+    thisMonth: "This Month",
+    allTime: "All Time"
   },
   am: {
     appSubtitle: "የአከፋፋዮች እና ስርጭት ሲስተም",
@@ -130,6 +144,7 @@ const i18n = {
     newStockIn: "+ ዕቃ አስገባ",
     newReturn: "+ ተመላሽ መዝግብ",
     recordPayment: "+ ክፍያ መዝግብ",
+    paySupplier: "+ ለአቅራቢ ክፈል",
     addSupplier: "+ አቅራቢ ጨምር",
     addProduct: "+ ዕቃ ጨምር",
     addDistributor: "+ አከፋፋይ ጨምር",
@@ -142,18 +157,25 @@ const i18n = {
     creditTitle: "የዱቤ እና የሚሰበሰብ ገንዘብ ዝርዝር",
     paymentHistory: "የክፍያዎች ታሪክ",
     reportsTitle: "የንግድ እና የሂሳብ ሪፖርቶች",
-    settingsTitle: "የሲስተም እና Firebase ቅንብሮች",
+    settingsTitle: "የሲስተም፣ ደህንነት እና ባክአፕ ቅንብሮች",
     exportCsv: "Excel/CSV አውርድ",
     printReceipt: "ደረሰኝ አትም / PDF",
-    lowStockAlerts: "ሊያልቁ የተቃረቡ ዕቃዎች",
-    noAlerts: "ሁሉም ዕቃዎች በበቂ ሁኔታ አሉ።",
+    lowStockAlerts: "የሲስተም ማንቂያዎች",
+    noAlerts: "ሁሉም ዕቃዎች እና ክፍያዎች በጥሩ ሁኔታ ላይ ናቸው።",
     statusConnected: "Firebase በቀጥታ ተገናኝቷል",
     statusDemo: "የሙከራ ሁኔታ (Local Storage)",
     units: "ፍሬ/ካርቶን",
     agents: "አከፋፋዮች",
     save: "አስቀምጥ",
     cancel: "ሰርዝ",
-    logout: "ውጣ"
+    logout: "ውጣ",
+    activeRoleLabel: "ሚና:",
+    statement: "መግለጫ (Statement)",
+    followUp: "ክትትል/ማስታወሻ",
+    today: "ዛሬ",
+    thisWeek: "ይህ ሳምንት",
+    thisMonth: "ይህ ወር",
+    allTime: "ሁሉም ጊዜ"
   }
 };
 
@@ -163,6 +185,10 @@ function t(key) {
 
 function fmt(num) {
   return Number(num || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function todayStr() {
+  return new Date().toISOString().split("T")[0];
 }
 
 function addDaysToDateStr(dateStr, days) {
@@ -236,14 +262,14 @@ function getDistributorLedgerEntries(distributorId) {
     });
 
   state.payments
-    .filter(p => p.partyId === distributorId || (p.partyType === "Distributor" && p.partyName === (state.distributors.find(x => x.id === distributorId)?.name)))
+    .filter(p => p.partyType !== "Supplier" && (p.partyId === distributorId || p.partyName === (state.distributors.find(x => x.id === distributorId)?.name)))
     .forEach(p => {
       entries.push({
         sortKey: p.dateStr || "",
         dateStr: p.dateStr || "",
         refCode: p.paymentCode,
         type: "Payment Collected",
-        details: `Method: ${p.method || "Cash"}`,
+        details: `Method: ${p.method || "Cash"}${p.note ? ` • ${p.note}` : ""}`,
         debit: 0,
         credit: Number(p.amount || 0)
       });
@@ -251,6 +277,44 @@ function getDistributorLedgerEntries(distributorId) {
 
   entries.sort((a, b) => a.sortKey.localeCompare(b.sortKey));
 
+  let runningBalance = 0;
+  return entries.map(e => {
+    runningBalance += (e.debit - e.credit);
+    return { ...e, runningBalance };
+  });
+}
+
+function getSupplierLedgerEntries(supplierId) {
+  const entries = [];
+  state.stockEntries
+    .filter(e => e.supplierId === supplierId)
+    .forEach(e => {
+      entries.push({
+        sortKey: e.dateStr || "",
+        dateStr: e.dateStr || "",
+        refCode: e.entryCode,
+        type: "Stock-In Purchase",
+        details: `${e.productName} (+${e.qty})`,
+        debit: Number(e.totalCost || 0),
+        credit: Number(e.paidAmount || 0)
+      });
+    });
+
+  state.payments
+    .filter(p => p.partyType === "Supplier" && p.partyId === supplierId)
+    .forEach(p => {
+      entries.push({
+        sortKey: p.dateStr || "",
+        dateStr: p.dateStr || "",
+        refCode: p.paymentCode,
+        type: "Supplier Payment",
+        details: `Method: ${p.method || "Bank Transfer"}${p.note ? ` • ${p.note}` : ""}`,
+        debit: 0,
+        credit: Number(p.amount || 0)
+      });
+    });
+
+  entries.sort((a, b) => a.sortKey.localeCompare(b.sortKey));
   let runningBalance = 0;
   return entries.map(e => {
     runningBalance += (e.debit - e.credit);
@@ -319,7 +383,18 @@ window.handleLogin = async function(e) {
   const email = fd.get("email");
   const password = fd.get("password");
   const role = fd.get("role");
-  settings.userRole = role;
+
+  if (role === "Admin" && settings.adminPin) {
+    const enteredPin = prompt("Enter Admin PIN to unlock Admin access:");
+    if (enteredPin !== settings.adminPin) {
+      alert("Invalid Admin PIN! Signing in as Sales / Storekeeper.");
+      settings.userRole = "Sales";
+    } else {
+      settings.userRole = "Admin";
+    }
+  } else {
+    settings.userRole = role;
+  }
   localStorage.setItem("hy_settings", JSON.stringify(settings));
 
   if (isFirebaseConnected && auth) {
@@ -342,6 +417,19 @@ window.handleLogout = async function() {
   sessionStorage.removeItem("hy_demo_logged_in");
   if (settings.requireLogin) showLoginScreen();
   else alert("Signed out of current session.");
+};
+
+window.requestAdminUnlock = function() {
+  const pin = prompt("Enter Admin PIN to unlock Admin & Settings:");
+  if (pin === null) return;
+  if (pin === (settings.adminPin || "1234")) {
+    settings.userRole = "Admin";
+    localStorage.setItem("hy_settings", JSON.stringify(settings));
+    renderAll();
+    alert("Admin mode unlocked!");
+  } else {
+    alert("Incorrect PIN.");
+  }
 };
 
 function subscribeToCollections() {
@@ -370,8 +458,8 @@ function loadDemoData() {
     { id: "prod2", name: "Rebar Steel 12mm", sku: "STL-12", costPrice: 920, unitPrice: 1050, stockQty: 85 }
   ];
   state.distributors = [
-    { id: "dist1", name: "Addis East Distributor", phone: "0912345678", zone: "Bole / CMC", creditLimit: 500000, currentBalance: 120000 },
-    { id: "dist2", name: "Mercato Wholesale PLC", phone: "0913987654", zone: "Addis Ketema", creditLimit: 800000, currentBalance: 45000 }
+    { id: "dist1", name: "Addis East Distributor", phone: "0912345678", zone: "Bole / CMC", creditLimit: 500000, currentBalance: 120000, followUpNote: "Promised bank transfer Friday", followUpDate: "2026-12-12" },
+    { id: "dist2", name: "Mercato Wholesale PLC", phone: "0913987654", zone: "Addis Ketema", creditLimit: 800000, currentBalance: 45000, followUpNote: "", followUpDate: "" }
   ];
   state.dispatches = [
     {
@@ -404,7 +492,7 @@ function loadDemoData() {
     }
   ];
   state.stockEntries = [
-    { id: "stk1", entryCode: "STK-501", supplierName: "Mugher Cement Factory", productName: "OPC Cement (50kg)", qty: 500, totalCost: 575000, paidAmount: 425000, dateStr: "2026-12-10" }
+    { id: "stk1", entryCode: "STK-501", supplierId: "sup1", supplierName: "Mugher Cement Factory", productId: "prod1", productName: "OPC Cement (50kg)", qty: 500, totalCost: 575000, paidAmount: 425000, dateStr: "2026-12-10" }
   ];
   state.returns = [];
   state.payments = [
@@ -429,16 +517,23 @@ function applyBranding() {
     if (logoContainer) logoContainer.innerHTML = imgTag;
     if (mobileLogo) mobileLogo.innerHTML = imgTag;
   }
+  const roleBadge = document.getElementById("sidebarRoleBadge");
+  if (roleBadge) {
+    roleBadge.textContent = settings.userRole;
+    roleBadge.className = settings.userRole === "Admin"
+      ? "font-bold text-amber-700 bg-yellow-100 px-2 py-0.5 rounded"
+      : "font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded";
+  }
 }
 
 function updateConnectionBadge() {
   const badge = document.getElementById("firebaseBadge");
   if (!badge) return;
   if (isFirebaseConnected) {
-    badge.className = "px-3 py-1 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800 border border-emerald-300";
+    badge.className = "block text-center px-3 py-1 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800 border border-emerald-300";
     badge.textContent = "● " + t("statusConnected");
   } else {
-    badge.className = "px-3 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-800 border border-amber-300";
+    badge.className = "block text-center px-3 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-800 border border-amber-300";
     badge.textContent = "● " + t("statusDemo");
   }
 }
@@ -471,10 +566,50 @@ window.setCreditFilterMode = function(mode) {
   renderMainContent();
 };
 
+window.updateCreditSearchFilters = function() {
+  creditSearchQuery = (document.getElementById("creditSearchInput")?.value || "").toLowerCase();
+  creditZoneFilter = document.getElementById("creditZoneSelect")?.value || "ALL";
+  renderMainContent();
+};
+
 window.updateReportDates = function() {
   reportDateFrom = document.getElementById("reportFromInput")?.value || "";
   reportDateTo = document.getElementById("reportToInput")?.value || "";
   renderMainContent();
+};
+
+window.applyReportPreset = function(preset) {
+  const now = new Date();
+  const today = now.toISOString().split("T")[0];
+  if (preset === "TODAY") {
+    reportDateFrom = today;
+    reportDateTo = today;
+  } else if (preset === "WEEK") {
+    const start = new Date(now);
+    start.setDate(now.getDate() - 7);
+    reportDateFrom = start.toISOString().split("T")[0];
+    reportDateTo = today;
+  } else if (preset === "MONTH") {
+    const start = new Date(now.getFullYear(), now.getMonth(), 1);
+    reportDateFrom = start.toISOString().split("T")[0];
+    reportDateTo = today;
+  } else {
+    reportDateFrom = "";
+    reportDateTo = "";
+  }
+  renderMainContent();
+};
+
+window.updateDispatchStatus = async function(dispatchId, newStatus) {
+  const disp = state.dispatches.find(d => d.id === dispatchId);
+  if (!disp) return;
+  if (isFirebaseConnected) {
+    await updateDoc(doc(db, "dispatches", dispatchId), { status: newStatus });
+  } else {
+    disp.status = newStatus;
+    saveDemo();
+    renderAll();
+  }
 };
 
 window.openDistributorStatement = function(distributorId) {
@@ -495,7 +630,7 @@ window.openDistributorStatement = function(distributorId) {
         </div>
         <div class="text-right">
           <span class="px-2.5 py-1 bg-yellow-400 text-slate-900 font-bold text-xs rounded">STATEMENT OF ACCOUNT</span>
-          <p class="text-xs text-slate-500 mt-1">Generated: ${new Date().toISOString().split("T")[0]}</p>
+          <p class="text-xs text-slate-500 mt-1">Generated: ${todayStr()}</p>
         </div>
       </div>
 
@@ -536,6 +671,70 @@ window.openDistributorStatement = function(distributorId) {
           </tbody>
         </table>
       </div>
+      ${settings.receiptFooter ? `<p class="mt-4 pt-2 border-t border-slate-200 text-[11px] text-slate-500 text-center">${settings.receiptFooter}</p>` : ""}
+    </div>
+    <div class="flex justify-end gap-2 mt-5 no-print">
+      <button onclick="exportToCSV('statement')" class="px-3.5 py-2 rounded-lg border border-slate-300 text-xs font-semibold">📥 CSV</button>
+      <button onclick="closeModal()" class="px-4 py-2 rounded-lg border border-slate-300 text-xs">${t("cancel")}</button>
+      <button onclick="window.print()" class="gold-btn px-4 py-2 rounded-lg text-xs">🖨️ ${t("printReceipt")}</button>
+    </div>
+  `;
+};
+
+window.openSupplierStatement = function(supplierId) {
+  const sup = state.suppliers.find(s => s.id === supplierId);
+  if (!sup) return;
+  const ledger = getSupplierLedgerEntries(supplierId);
+  const modal = document.getElementById("modalOverlay");
+  const body = document.getElementById("modalContent");
+  modal.classList.remove("hidden");
+
+  body.innerHTML = `
+    <div id="printArea" class="text-slate-900">
+      <div class="flex justify-between items-start border-b-2 border-slate-800 pb-3 mb-4">
+        <div>
+          <h2 class="text-lg font-extrabold">${settings.companyName}</h2>
+          <p class="text-xs text-slate-500">${settings.companyAddress} • ${settings.companyPhone}</p>
+        </div>
+        <div class="text-right">
+          <span class="px-2.5 py-1 bg-slate-800 text-white font-bold text-xs rounded">SUPPLIER LEDGER</span>
+          <p class="text-xs text-slate-500 mt-1">Generated: ${todayStr()}</p>
+        </div>
+      </div>
+      <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 mb-4 flex justify-between text-xs">
+        <div>
+          <p class="font-bold text-sm text-slate-900">${sup.name}</p>
+          <p class="text-slate-600">${sup.address} • ${sup.phone}</p>
+        </div>
+        <div class="text-right">
+          <p class="text-slate-500">Payable Balance Owed</p>
+          <p class="text-rose-600 font-bold text-sm">${settings.currency} ${fmt(sup.balanceOwed)}</p>
+        </div>
+      </div>
+      <table class="w-full text-left text-xs border-collapse">
+        <thead>
+          <tr class="border-y border-slate-300 bg-slate-100">
+            <th class="py-2 px-2">Date</th>
+            <th class="py-2 px-2">Ref</th>
+            <th class="py-2 px-2">Details</th>
+            <th class="py-2 px-2 text-right">Purchase (+)</th>
+            <th class="py-2 px-2 text-right">Paid (-)</th>
+            <th class="py-2 px-2 text-right">Balance</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-200">
+          ${ledger.length === 0 ? `<tr><td colspan="6" class="py-4 text-center text-slate-400">No supplier transactions yet.</td></tr>` : ledger.map(row => `
+            <tr>
+              <td class="py-2 px-2 font-mono">${row.dateStr || "-"}</td>
+              <td class="py-2 px-2 font-mono font-bold">${row.refCode}</td>
+              <td class="py-2 px-2"><span class="font-semibold block">${row.type}</span><span class="text-slate-500">${row.details}</span></td>
+              <td class="py-2 px-2 text-right">${row.debit > 0 ? fmt(row.debit) : "-"}</td>
+              <td class="py-2 px-2 text-right text-emerald-700">${row.credit > 0 ? fmt(row.credit) : "-"}</td>
+              <td class="py-2 px-2 text-right font-bold">${fmt(row.runningBalance)}</td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
     </div>
     <div class="flex justify-end gap-2 mt-5 no-print">
       <button onclick="closeModal()" class="px-4 py-2 rounded-lg border border-slate-300 text-xs">${t("cancel")}</button>
@@ -554,9 +753,10 @@ window.exportToCSV = function(type) {
       rows.push([d.dispatchCode, d.dateStr, d.dueDateStr || "", d.distributorName, itemSummary, d.totalAmount, d.paidAmount, d.balanceDue, d.status]);
     });
   } else if (type === "credit") {
-    rows.push(["Distributor", "Phone", "Zone", "Credit Limit", "Current Credit Due", "Available Credit", "Earliest Due Date", "Aging Status"]);
+    rows.push(["Distributor", "Phone", "Zone", "Credit Limit", "Current Credit Due", "Available Credit", "Utilization %", "Earliest Due Date", "Aging Status", "Follow-up Date", "Follow-up Note"]);
     state.distributors.forEach(d => {
       const avail = Math.max(0, Number(d.creditLimit || 0) - Number(d.currentBalance || 0));
+      const pct = d.creditLimit > 0 ? Math.round((Number(d.currentBalance || 0) / Number(d.creditLimit)) * 100) : 0;
       const cInfo = getDistributorCreditSummary(d);
       const aging = Number(d.currentBalance || 0) <= 0
         ? "Clear"
@@ -565,7 +765,7 @@ window.exportToCSV = function(type) {
           : cInfo.earliestDueDate
             ? `Due in ${cInfo.daysLeft}d`
             : "Active";
-      rows.push([d.name, d.phone, d.zone, d.creditLimit, d.currentBalance, avail, cInfo.earliestDueDate || "-", aging]);
+      rows.push([d.name, d.phone, d.zone, d.creditLimit, d.currentBalance, avail, `${pct}%`, cInfo.earliestDueDate || "-", aging, d.followUpDate || "", d.followUpNote || ""]);
     });
   } else if (type === "statement" && selectedStatementDistributorId) {
     const dist = state.distributors.find(d => d.id === selectedStatementDistributorId);
@@ -579,15 +779,24 @@ window.exportToCSV = function(type) {
   } else if (type === "products") {
     rows.push(["SKU", "Product", "Cost Price", "Selling Price", "Stock Qty", "Stock Cost Value"]);
     state.products.forEach(p => rows.push([p.sku, p.name, p.costPrice, p.unitPrice, p.stockQty, Number(p.costPrice || 0) * Number(p.stockQty || 0)]));
+  } else if (type === "payments") {
+    rows.push(["Ref ID", "Date", "Party Type", "Party Name", "Method", "Amount", "Note"]);
+    state.payments.forEach(p => rows.push([p.paymentCode, p.dateStr, p.partyType, p.partyName, p.method, p.amount, p.note || ""]));
+  } else if (type === "returns") {
+    rows.push(["Return ID", "Date", "Distributor", "Product", "Qty", "Credit Value", "Reason"]);
+    state.returns.forEach(r => rows.push([r.returnCode, r.dateStr, r.distributorName, r.productName, r.qty, r.creditValue, r.reason]));
   }
-  const csvContent = "data:text/csv;charset=utf-8,﻿" + rows.map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("
-");
+
+  const csvBody = rows.map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
+  const blob = new Blob(["\uFEFF" + csvBody], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
-  link.setAttribute("href", encodeURI(csvContent));
-  link.setAttribute("download", `HY_${type}_${new Date().toISOString().split("T")[0]}.csv`);
+  link.href = url;
+  link.download = `HY_${type}_${todayStr()}.csv`;
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
+  URL.revokeObjectURL(url);
 };
 
 // Printable Receipt Modal
@@ -644,6 +853,7 @@ window.printDispatchReceipt = function(dispatchId) {
         <span>Prepared By: __________________</span>
         <span>Received By: __________________</span>
       </div>
+      ${settings.receiptFooter ? `<p class="mt-4 text-[11px] text-slate-500 text-center">${settings.receiptFooter}</p>` : ""}
     </div>
     <div class="flex justify-end gap-2 mt-5 no-print">
       <button onclick="closeModal()" class="px-4 py-2 rounded-lg border border-slate-300 text-xs">${t("cancel")}</button>
@@ -763,6 +973,7 @@ function renderMainContent() {
                 <th class="py-3 px-2">Items</th>
                 <th class="py-3 px-2">Total</th>
                 <th class="py-3 px-2">Balance</th>
+                <th class="py-3 px-2">Status</th>
                 <th class="py-3 px-2 text-right">Receipt</th>
               </tr>
             </thead>
@@ -776,6 +987,9 @@ function renderMainContent() {
                   <td class="py-3 px-2 text-slate-600 text-xs max-w-xs">${itemsText}</td>
                   <td class="py-3 px-2 font-semibold">${fmt(d.totalAmount)}</td>
                   <td class="py-3 px-2 font-semibold ${d.balanceDue > 0 ? 'text-rose-600' : 'text-emerald-600'}">${fmt(d.balanceDue)}</td>
+                  <td class="py-3 px-2">
+                    <span class="px-2 py-0.5 rounded text-[11px] font-semibold ${d.status === 'Delivered' ? 'bg-emerald-100 text-emerald-800' : d.status === 'In Transit' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-700'}">${d.status || 'Delivered'}</span>
+                  </td>
                   <td class="py-3 px-2 text-right">
                     <button onclick="printDispatchReceipt('${d.id}')" class="px-2.5 py-1 rounded border border-slate-300 text-xs hover:bg-yellow-50">🖨️ PDF</button>
                   </td>
@@ -790,21 +1004,28 @@ function renderMainContent() {
     container.innerHTML = `
       <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
         <h2 class="text-lg font-bold">${t("supplierDirectory")}</h2>
-        <div class="flex gap-2">
+        <div class="flex flex-wrap gap-2">
           <button onclick="openModal('supplier')" class="px-3.5 py-2 rounded-lg text-xs font-semibold border border-slate-300 bg-white hover:bg-slate-50">${t("addSupplier")}</button>
+          <button onclick="openModal('supplierPayment')" class="px-3.5 py-2 rounded-lg text-xs font-semibold border border-slate-300 bg-white hover:bg-slate-50">${t("paySupplier")}</button>
           <button onclick="openModal('stockIn')" class="gold-btn px-3.5 py-2 rounded-lg text-xs">${t("newStockIn")}</button>
         </div>
       </div>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
         ${state.suppliers.map(s => `
-          <div class="silver-card p-4 flex justify-between items-center">
-            <div>
-              <h3 class="font-bold text-slate-900">${s.name}</h3>
-              <p class="text-xs text-slate-500">${s.phone} • ${s.address}</p>
+          <div class="silver-card p-4 flex flex-col justify-between gap-3">
+            <div class="flex justify-between items-start">
+              <div>
+                <h3 class="font-bold text-slate-900">${s.name}</h3>
+                <p class="text-xs text-slate-500">${s.phone} • ${s.address}</p>
+              </div>
+              <div class="text-right">
+                <p class="text-xs text-slate-500">Payable Balance</p>
+                <p class="font-bold text-sm ${s.balanceOwed > 0 ? 'text-rose-600' : 'text-emerald-600'}">${settings.currency} ${fmt(s.balanceOwed)}</p>
+              </div>
             </div>
-            <div class="text-right">
-              <p class="text-xs text-slate-500">Payable Balance</p>
-              <p class="font-bold text-sm ${s.balanceOwed > 0 ? 'text-rose-600' : 'text-emerald-600'}">${settings.currency} ${fmt(s.balanceOwed)}</p>
+            <div class="pt-2 border-t border-slate-100 flex justify-end gap-2">
+              <button onclick="openSupplierStatement('${s.id}')" class="px-2.5 py-1 rounded-lg border border-slate-300 text-xs font-semibold hover:bg-slate-50">📄 ${t("statement")}</button>
+              <button onclick="openModal('supplierPayment', '${s.id}')" class="gold-btn px-3 py-1 rounded-lg text-xs">${t("paySupplier")}</button>
             </div>
           </div>
         `).join("")}
@@ -815,21 +1036,23 @@ function renderMainContent() {
           <table class="w-full text-left text-sm">
             <thead>
               <tr class="border-b border-slate-200 text-slate-500 text-xs uppercase">
-                <th class="py-2 px-2">Code</th>
+                <th class="py-2 px-2">Code / Date</th>
                 <th class="py-2 px-2">Supplier</th>
                 <th class="py-2 px-2">Product</th>
                 <th class="py-2 px-2">Qty Added</th>
                 <th class="py-2 px-2">Total Cost</th>
+                <th class="py-2 px-2">Paid</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
               ${state.stockEntries.map(e => `
                 <tr>
-                  <td class="py-2.5 px-2 font-mono text-xs">${e.entryCode}</td>
+                  <td class="py-2.5 px-2"><span class="font-mono text-xs font-bold block">${e.entryCode}</span><span class="text-[11px] text-slate-400">${e.dateStr || ""}</span></td>
                   <td class="py-2.5 px-2 font-medium">${e.supplierName}</td>
                   <td class="py-2.5 px-2">${e.productName}</td>
                   <td class="py-2.5 px-2 font-semibold text-emerald-700">+${e.qty}</td>
                   <td class="py-2.5 px-2">${fmt(e.totalCost)}</td>
+                  <td class="py-2.5 px-2 text-slate-600">${fmt(e.paidAmount)}</td>
                 </tr>
               `).join("")}
             </tbody>
@@ -891,10 +1114,10 @@ function renderMainContent() {
                   <h3 class="font-bold text-slate-900">${d.name}</h3>
                   <p class="text-xs text-slate-500 mt-0.5">${d.zone} • ${d.phone}</p>
                 </div>
-                <span class="px-2 py-0.5 rounded text-xs font-semibold ${pct >= 90 ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-800'}">${pct}% Credit Used</span>
+                <span class="px-2 py-0.5 rounded text-xs font-semibold ${pct >= 90 ? 'bg-rose-100 text-rose-700' : pct >= 75 ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}">${pct}% Credit Used</span>
               </div>
               <div class="w-full bg-slate-100 h-1.5 rounded-full mt-3 overflow-hidden">
-                <div class="h-full ${pct >= 90 ? 'bg-rose-500' : 'bg-yellow-400'}" style="width: ${pct}%"></div>
+                <div class="h-full ${pct >= 90 ? 'bg-rose-500' : pct >= 75 ? 'bg-amber-500' : 'bg-yellow-400'}" style="width: ${pct}%"></div>
               </div>
               <div class="mt-3 pt-3 border-t border-slate-100 flex justify-between text-xs">
                 <div>
@@ -908,7 +1131,7 @@ function renderMainContent() {
               </div>
             </div>
             <div class="mt-4 pt-2 border-t border-slate-100 flex justify-end">
-              <button onclick="openDistributorStatement('${d.id}')" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold hover:bg-yellow-50">📄 Statement</button>
+              <button onclick="openDistributorStatement('${d.id}')" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold hover:bg-yellow-50">📄 ${t("statement")}</button>
             </div>
           </div>`;
         }).join("")}
@@ -953,6 +1176,7 @@ function renderMainContent() {
               <th class="py-3 px-2">Total</th>
               <th class="py-3 px-2">Paid</th>
               <th class="py-3 px-2">Balance</th>
+              <th class="py-3 px-2">Status</th>
               <th class="py-3 px-2 text-right">Action</th>
             </tr>
           </thead>
@@ -967,6 +1191,13 @@ function renderMainContent() {
                 <td class="py-3 px-2 font-semibold">${fmt(d.totalAmount)}</td>
                 <td class="py-3 px-2 text-emerald-700">${fmt(d.paidAmount)}</td>
                 <td class="py-3 px-2 font-bold ${d.balanceDue > 0 ? 'text-rose-600' : 'text-slate-600'}">${fmt(d.balanceDue)}</td>
+                <td class="py-3 px-2">
+                  <select onchange="updateDispatchStatus('${d.id}', this.value)" class="p-1 border border-slate-200 rounded text-xs bg-white">
+                    <option value="Pending" ${d.status === "Pending" ? "selected" : ""}>Pending</option>
+                    <option value="In Transit" ${d.status === "In Transit" ? "selected" : ""}>In Transit</option>
+                    <option value="Delivered" ${(!d.status || d.status === "Delivered") ? "selected" : ""}>Delivered</option>
+                  </select>
+                </td>
                 <td class="py-3 px-2 text-right">
                   <button onclick="printDispatchReceipt('${d.id}')" class="px-2.5 py-1 rounded border border-slate-300 text-xs hover:bg-yellow-50">🖨️ PDF</button>
                 </td>
@@ -1017,9 +1248,16 @@ function renderMainContent() {
     const totalCreditUsed = state.distributors.reduce((s, d) => s + Number(d.currentBalance || 0), 0);
     const totalAvailCredit = Math.max(0, totalCreditLimit - totalCreditUsed);
 
+    const zones = [...new Set(state.distributors.map(d => d.zone).filter(Boolean))];
+
     const visibleRows = allWithInfo.filter(({ dist, info }) => {
-      if (creditFilterMode === "OVERDUE") return Number(dist.currentBalance || 0) > 0 && info.isOverdue;
-      if (creditFilterMode === "DUE_SOON") return Number(dist.currentBalance || 0) > 0 && (info.isDueSoon || info.isOverdue);
+      if (creditFilterMode === "OVERDUE" && !(Number(dist.currentBalance || 0) > 0 && info.isOverdue)) return false;
+      if (creditFilterMode === "DUE_SOON" && !(Number(dist.currentBalance || 0) > 0 && (info.isDueSoon || info.isOverdue))) return false;
+      if (creditZoneFilter !== "ALL" && dist.zone !== creditZoneFilter) return false;
+      if (creditSearchQuery) {
+        const hay = `${dist.name || ""} ${dist.phone || ""} ${dist.zone || ""} ${dist.followUpNote || ""}`.toLowerCase();
+        if (!hay.includes(creditSearchQuery)) return false;
+      }
       return true;
     });
 
@@ -1058,10 +1296,19 @@ function renderMainContent() {
         </div>
       </div>
 
-      <div class="flex flex-wrap gap-2 mb-4">
-        <button onclick="setCreditFilterMode('ALL')" class="px-3 py-1.5 rounded-lg text-xs font-semibold border ${creditFilterMode === 'ALL' ? 'bg-yellow-400 border-yellow-500 text-slate-900' : 'bg-white border-slate-300 text-slate-600'}">All Distributors (${state.distributors.length})</button>
-        <button onclick="setCreditFilterMode('OVERDUE')" class="px-3 py-1.5 rounded-lg text-xs font-semibold border ${creditFilterMode === 'OVERDUE' ? 'bg-rose-600 border-rose-600 text-white' : 'bg-white border-slate-300 text-rose-700'}">Overdue Only (${overdueCount})</button>
-        <button onclick="setCreditFilterMode('DUE_SOON')" class="px-3 py-1.5 rounded-lg text-xs font-semibold border ${creditFilterMode === 'DUE_SOON' ? 'bg-amber-500 border-amber-500 text-white' : 'bg-white border-slate-300 text-amber-800'}">Due Soon / Overdue</button>
+      <div class="silver-card p-3.5 mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap gap-2">
+          <button onclick="setCreditFilterMode('ALL')" class="px-3 py-1.5 rounded-lg text-xs font-semibold border ${creditFilterMode === 'ALL' ? 'bg-yellow-400 border-yellow-500 text-slate-900' : 'bg-white border-slate-300 text-slate-600'}">All (${state.distributors.length})</button>
+          <button onclick="setCreditFilterMode('OVERDUE')" class="px-3 py-1.5 rounded-lg text-xs font-semibold border ${creditFilterMode === 'OVERDUE' ? 'bg-rose-600 border-rose-600 text-white' : 'bg-white border-slate-300 text-rose-700'}">Overdue (${overdueCount})</button>
+          <button onclick="setCreditFilterMode('DUE_SOON')" class="px-3 py-1.5 rounded-lg text-xs font-semibold border ${creditFilterMode === 'DUE_SOON' ? 'bg-amber-500 border-amber-500 text-white' : 'bg-white border-slate-300 text-amber-800'}">Due Soon / Overdue</button>
+        </div>
+        <div class="flex flex-wrap gap-2 flex-1 sm:flex-initial">
+          <input id="creditSearchInput" oninput="updateCreditSearchFilters()" value="${creditSearchQuery}" placeholder="Search name, phone, note..." class="p-2 border border-slate-300 rounded-lg text-xs min-w-[180px]" />
+          <select id="creditZoneSelect" onchange="updateCreditSearchFilters()" class="p-2 border border-slate-300 rounded-lg text-xs bg-white">
+            <option value="ALL" ${creditZoneFilter === "ALL" ? "selected" : ""}>All Zones</option>
+            ${zones.map(z => `<option value="${z}" ${creditZoneFilter === z ? "selected" : ""}>${z}</option>`).join("")}
+          </select>
+        </div>
       </div>
 
       <div class="silver-card overflow-x-auto p-4">
@@ -1069,15 +1316,16 @@ function renderMainContent() {
           <thead>
             <tr class="border-b border-slate-200 text-slate-500 text-xs uppercase">
               <th class="py-3 px-2">Distributor</th>
-              <th class="py-3 px-2">Credit Limit</th>
+              <th class="py-3 px-2">Credit Limit & Usage</th>
               <th class="py-3 px-2">Credit Due</th>
-              <th class="py-3 px-2">Due Date</th>
-              <th class="py-3 px-2">Aging Status</th>
+              <th class="py-3 px-2">Due Date / Aging</th>
+              <th class="py-3 px-2">Follow-up / Note</th>
               <th class="py-3 px-2 text-right">Action</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100">
             ${visibleRows.length === 0 ? `<tr><td colspan="6" class="py-6 text-center text-xs text-slate-400">No matching credit records found.</td></tr>` : visibleRows.map(({ dist: d, info }) => {
+              const pct = d.creditLimit > 0 ? Math.min(100, Math.round((Number(d.currentBalance || 0) / Number(d.creditLimit)) * 100)) : 0;
               let badgeHtml = `<span class="px-2 py-0.5 rounded text-xs font-semibold bg-emerald-100 text-emerald-800">No Due</span>`;
               if (Number(d.currentBalance || 0) > 0) {
                 if (info.isOverdue) {
@@ -1096,12 +1344,24 @@ function renderMainContent() {
                   <span class="font-bold text-slate-900 block">${d.name}</span>
                   <span class="text-[11px] text-slate-500">${d.phone} • ${d.zone}</span>
                 </td>
-                <td class="py-3 px-2 font-medium">${fmt(d.creditLimit)}</td>
+                <td class="py-3 px-2">
+                  <div class="text-xs font-medium">${fmt(d.creditLimit)} <span class="text-[11px] font-bold ${pct >= 85 ? 'text-rose-600' : 'text-slate-500'}">(${pct}%)</span></div>
+                  <div class="w-24 bg-slate-100 h-1.5 rounded-full mt-1 overflow-hidden">
+                    <div class="h-full ${pct >= 90 ? 'bg-rose-500' : pct >= 75 ? 'bg-amber-500' : 'bg-yellow-400'}" style="width: ${pct}%"></div>
+                  </div>
+                </td>
                 <td class="py-3 px-2 font-bold ${d.currentBalance > 0 ? 'text-rose-600' : 'text-emerald-600'}">${fmt(d.currentBalance)}</td>
-                <td class="py-3 px-2 text-xs font-mono text-slate-700">${info.earliestDueDate || "-"}</td>
-                <td class="py-3 px-2">${badgeHtml}</td>
-                <td class="py-3 px-2 text-right space-x-1.5 whitespace-nowrap">
-                  <button onclick="openDistributorStatement('${d.id}')" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold hover:bg-slate-50">📄 Statement</button>
+                <td class="py-3 px-2">
+                  <span class="text-xs font-mono text-slate-700 block mb-0.5">${info.earliestDueDate || "-"}</span>
+                  ${badgeHtml}
+                </td>
+                <td class="py-3 px-2 text-xs max-w-[180px]">
+                  ${d.followUpDate ? `<span class="font-mono text-[11px] font-semibold text-amber-800 block">📅 ${d.followUpDate}</span>` : ""}
+                  <span class="text-slate-600 line-clamp-2">${d.followUpNote || "-"}</span>
+                </td>
+                <td class="py-3 px-2 text-right space-x-1 whitespace-nowrap">
+                  <button onclick="openModal('followUp', '${d.id}')" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold hover:bg-amber-50" title="Collection Follow-up">📝 ${t("followUp")}</button>
+                  <button onclick="openDistributorStatement('${d.id}')" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold hover:bg-slate-50">📄</button>
                   <button onclick="openModal('payment', '${d.id}')" class="gold-btn px-3 py-1.5 rounded-lg text-xs">${t("recordPayment")}</button>
                 </td>
               </tr>`;
@@ -1112,9 +1372,13 @@ function renderMainContent() {
     `;
   } else if (currentTab === "payments") {
     container.innerHTML = `
-      <div class="flex items-center justify-between mb-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
         <h2 class="text-lg font-bold">${t("paymentHistory")}</h2>
-        <button onclick="openModal('payment')" class="gold-btn px-4 py-2 rounded-lg text-xs">${t("recordPayment")}</button>
+        <div class="flex flex-wrap gap-2">
+          <button onclick="exportToCSV('payments')" class="px-3 py-2 rounded-lg text-xs font-semibold border border-slate-300 bg-white">📥 ${t("exportCsv")}</button>
+          <button onclick="openModal('supplierPayment')" class="px-3.5 py-2 rounded-lg text-xs font-semibold border border-slate-300 bg-white hover:bg-slate-50">${t("paySupplier")}</button>
+          <button onclick="openModal('payment')" class="gold-btn px-4 py-2 rounded-lg text-xs">${t("recordPayment")}</button>
+        </div>
       </div>
       <div class="silver-card overflow-x-auto p-4">
         <table class="w-full text-left text-sm">
@@ -1132,10 +1396,10 @@ function renderMainContent() {
             ${state.payments.map(p => `
               <tr>
                 <td class="py-3 px-2 font-mono text-xs">${p.paymentCode}</td>
-                <td class="py-3 px-2"><span class="px-2 py-0.5 rounded text-xs font-medium bg-slate-100">${p.partyType}</span></td>
+                <td class="py-3 px-2"><span class="px-2 py-0.5 rounded text-xs font-medium ${p.partyType === 'Supplier' ? 'bg-amber-100 text-amber-900' : 'bg-slate-100 text-slate-700'}">${p.partyType}</span></td>
                 <td class="py-3 px-2 font-semibold">${p.partyName}</td>
                 <td class="py-3 px-2">${p.method}</td>
-                <td class="py-3 px-2 font-bold text-emerald-700">${fmt(p.amount)}</td>
+                <td class="py-3 px-2 font-bold ${p.partyType === 'Supplier' ? 'text-rose-700' : 'text-emerald-700'}">${p.partyType === 'Supplier' ? '-' : '+'}${fmt(p.amount)}</td>
                 <td class="py-3 px-2 text-xs text-slate-500">${p.dateStr || ""}</td>
               </tr>
             `).join("")}
@@ -1144,22 +1408,41 @@ function renderMainContent() {
       </div>
     `;
   } else if (currentTab === "reports") {
-    const rDispatches = state.dispatches.filter(d => {
-      const mFrom = !reportDateFrom || (d.dateStr && d.dateStr >= reportDateFrom);
-      const mTo = !reportDateTo || (d.dateStr && d.dateStr <= reportDateTo);
+    const inRange = (dStr) => {
+      const mFrom = !reportDateFrom || (dStr && dStr >= reportDateFrom);
+      const mTo = !reportDateTo || (dStr && dStr <= reportDateTo);
       return mFrom && mTo;
-    });
-    const rPayments = state.payments.filter(p => {
-      const mFrom = !reportDateFrom || (p.dateStr && p.dateStr >= reportDateFrom);
-      const mTo = !reportDateTo || (p.dateStr && p.dateStr <= reportDateTo);
-      return mFrom && mTo;
-    });
+    };
+
+    const rDispatches = state.dispatches.filter(d => inRange(d.dateStr));
+    const rPayments = state.payments.filter(p => inRange(p.dateStr));
+    const rReturns = state.returns.filter(r => inRange(r.dateStr));
+    const rStockEntries = state.stockEntries.filter(e => inRange(e.dateStr));
 
     const periodSales = rDispatches.reduce((s, d) => s + Number(d.totalAmount || 0), 0);
     const periodCost = rDispatches.reduce((s, d) => s + Number(d.totalCost || 0), 0);
+    const periodReturnsValue = rReturns.reduce((s, r) => s + Number(r.creditValue || 0), 0);
+    const periodNetSales = Math.max(0, periodSales - periodReturnsValue);
     const periodProfit = periodSales - periodCost;
-    const periodCollected = rPayments.reduce((s, p) => s + Number(p.amount || 0), 0);
+
+    const distPayments = rPayments.filter(p => p.partyType !== "Supplier");
+    const supPayments = rPayments.filter(p => p.partyType === "Supplier");
+    const periodCollected = distPayments.reduce((s, p) => s + Number(p.amount || 0), 0);
+    const periodSupplierPaid = supPayments.reduce((s, p) => s + Number(p.amount || 0), 0);
+    const periodStockPurchases = rStockEntries.reduce((s, e) => s + Number(e.totalCost || 0), 0);
+
     const stockValuation = state.products.reduce((s, p) => s + (Number(p.costPrice || 0) * Number(p.stockQty || 0)), 0);
+    const totalSupplierPayables = state.suppliers.reduce((s, sup) => s + Number(sup.balanceOwed || 0), 0);
+    const totalOverdueAmount = state.distributors
+      .filter(d => getDistributorCreditSummary(d).isOverdue)
+      .reduce((s, d) => s + Number(d.currentBalance || 0), 0);
+
+    // Payment method breakdown (collections)
+    const methodTotals = {};
+    distPayments.forEach(p => {
+      const m = p.method || "Cash";
+      methodTotals[m] = (methodTotals[m] || 0) + Number(p.amount || 0);
+    });
 
     // Top Distributors by sales in selected period
     const byDist = {};
@@ -1190,48 +1473,98 @@ function renderMainContent() {
     container.innerHTML = `
       <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
         <h2 class="text-lg font-bold">${t("reportsTitle")}</h2>
-        <div class="flex gap-2">
+        <div class="flex flex-wrap gap-2">
           <button onclick="exportToCSV('dispatches')" class="px-3 py-2 rounded-lg text-xs font-semibold border border-slate-300 bg-white">📥 Sales CSV</button>
           <button onclick="exportToCSV('credit')" class="px-3 py-2 rounded-lg text-xs font-semibold border border-slate-300 bg-white">📥 Credit CSV</button>
+          <button onclick="exportToCSV('payments')" class="px-3 py-2 rounded-lg text-xs font-semibold border border-slate-300 bg-white">📥 Payments CSV</button>
+          <button onclick="exportToCSV('returns')" class="px-3 py-2 rounded-lg text-xs font-semibold border border-slate-300 bg-white">📥 Returns CSV</button>
           <button onclick="window.print()" class="gold-btn px-4 py-2 rounded-lg text-xs">🖨️ ${t("printReceipt")}</button>
         </div>
       </div>
 
       <div id="printArea" class="space-y-5">
-        <div class="silver-card p-4 flex flex-wrap items-end gap-3 no-print">
-          <div>
-            <label class="text-[11px] text-slate-500 block mb-1">From Date</label>
-            <input id="reportFromInput" onchange="updateReportDates()" value="${reportDateFrom}" type="date" class="p-2 border border-slate-300 rounded-lg text-xs" />
+        <div class="silver-card p-4 flex flex-wrap items-end justify-between gap-3 no-print">
+          <div class="flex flex-wrap items-end gap-3">
+            <div>
+              <label class="text-[11px] text-slate-500 block mb-1">From Date</label>
+              <input id="reportFromInput" onchange="updateReportDates()" value="${reportDateFrom}" type="date" class="p-2 border border-slate-300 rounded-lg text-xs" />
+            </div>
+            <div>
+              <label class="text-[11px] text-slate-500 block mb-1">To Date</label>
+              <input id="reportToInput" onchange="updateReportDates()" value="${reportDateTo}" type="date" class="p-2 border border-slate-300 rounded-lg text-xs" />
+            </div>
           </div>
-          <div>
-            <label class="text-[11px] text-slate-500 block mb-1">To Date</label>
-            <input id="reportToInput" onchange="updateReportDates()" value="${reportDateTo}" type="date" class="p-2 border border-slate-300 rounded-lg text-xs" />
+          <div class="flex flex-wrap gap-1.5">
+            <button onclick="applyReportPreset('TODAY')" class="px-3 py-2 rounded-lg border border-slate-300 text-xs font-medium hover:bg-yellow-50">${t("today")}</button>
+            <button onclick="applyReportPreset('WEEK')" class="px-3 py-2 rounded-lg border border-slate-300 text-xs font-medium hover:bg-yellow-50">${t("thisWeek")}</button>
+            <button onclick="applyReportPreset('MONTH')" class="px-3 py-2 rounded-lg border border-slate-300 text-xs font-medium hover:bg-yellow-50">${t("thisMonth")}</button>
+            <button onclick="applyReportPreset('ALL')" class="px-3 py-2 rounded-lg border border-slate-300 text-xs font-medium hover:bg-slate-50">${t("allTime")}</button>
           </div>
-          <button onclick="reportDateFrom=''; reportDateTo=''; renderMainContent();" class="px-3 py-2 rounded-lg border border-slate-300 text-xs hover:bg-slate-50">Clear Dates</button>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div class="silver-card p-4">
-            <p class="text-xs text-slate-500 uppercase">Period Sales</p>
+            <p class="text-xs text-slate-500 uppercase">Period Gross / Net Sales</p>
             <p class="text-xl font-extrabold text-slate-900 mt-1">${settings.currency} ${fmt(periodSales)}</p>
+            <span class="text-[11px] text-slate-500">Net after returns: ${settings.currency} ${fmt(periodNetSales)}</span>
           </div>
           <div class="silver-card p-4">
             <p class="text-xs text-slate-500 uppercase">Cash Collected</p>
             <p class="text-xl font-extrabold text-emerald-700 mt-1">${settings.currency} ${fmt(periodCollected)}</p>
+            <span class="text-[11px] text-slate-500">${distPayments.length} receipts collected</span>
           </div>
           <div class="silver-card p-4">
             <p class="text-xs text-slate-500 uppercase">Warehouse Stock Value (Cost)</p>
             <p class="text-xl font-extrabold text-slate-900 mt-1">${settings.currency} ${fmt(stockValuation)}</p>
+            <span class="text-[11px] text-slate-500">Overdue Credit: ${settings.currency} ${fmt(totalOverdueAmount)}</span>
           </div>
           ${isAdmin ? `
           <div class="silver-card p-4">
             <p class="text-xs text-slate-500 uppercase">Period Gross Profit</p>
             <p class="text-xl font-extrabold text-amber-700 mt-1">${settings.currency} ${fmt(periodProfit)}</p>
+            <span class="text-[11px] text-slate-500">Margin: ${periodSales > 0 ? ((periodProfit / periodSales) * 100).toFixed(1) : "0.0"}%</span>
           </div>` : `
           <div class="silver-card p-4">
             <p class="text-xs text-slate-500 uppercase">Dispatches Count</p>
             <p class="text-xl font-extrabold text-slate-900 mt-1">${rDispatches.length}</p>
+            <span class="text-[11px] text-slate-500">Returns: ${rReturns.length}</span>
           </div>`}
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="silver-card p-5">
+            <h3 class="text-base font-bold mb-3">Collections by Payment Method</h3>
+            <div class="space-y-2 text-xs">
+              ${Object.keys(methodTotals).length === 0 ? `<p class="text-slate-400">No distributor payments in selected period.</p>` : Object.entries(methodTotals).map(([method, amt]) => `
+                <div class="flex justify-between items-center py-2 border-b border-slate-100 last:border-0">
+                  <span class="font-semibold text-slate-700">${method}</span>
+                  <span class="font-bold text-emerald-700">${settings.currency} ${fmt(amt)}</span>
+                </div>
+              `).join("")}
+            </div>
+          </div>
+
+          <div class="silver-card p-5">
+            <h3 class="text-base font-bold mb-3">Returns & Supplier Payables Summary</h3>
+            <div class="space-y-2 text-xs">
+              <div class="flex justify-between py-2 border-b border-slate-100">
+                <span class="text-slate-600">Period Sales Returns (${rReturns.length})</span>
+                <span class="font-bold text-rose-600">${settings.currency} ${fmt(periodReturnsValue)}</span>
+              </div>
+              <div class="flex justify-between py-2 border-b border-slate-100">
+                <span class="text-slate-600">Period Stock-In Purchases (${rStockEntries.length})</span>
+                <span class="font-bold text-slate-900">${settings.currency} ${fmt(periodStockPurchases)}</span>
+              </div>
+              <div class="flex justify-between py-2 border-b border-slate-100">
+                <span class="text-slate-600">Period Paid to Suppliers</span>
+                <span class="font-bold text-emerald-700">${settings.currency} ${fmt(periodSupplierPaid)}</span>
+              </div>
+              <div class="flex justify-between py-2">
+                <span class="text-slate-600">Total Current Supplier Payables</span>
+                <span class="font-bold text-rose-700">${settings.currency} ${fmt(totalSupplierPayables)}</span>
+              </div>
+            </div>
+          </div>
         </div>
 
         <div class="silver-card p-5">
@@ -1288,13 +1621,25 @@ function renderMainContent() {
       </div>
     `;
   } else if (currentTab === "settings") {
+    if (!isAdmin) {
+      container.innerHTML = `
+        <div class="max-w-md mx-auto silver-card p-6 text-center space-y-4 mt-8">
+          <div class="text-3xl">🔒</div>
+          <h2 class="text-lg font-bold text-slate-900">Admin Access Required</h2>
+          <p class="text-xs text-slate-500">System settings, role permissions, backups, and database configuration are locked while in <strong>Sales / Storekeeper</strong> mode.</p>
+          <button onclick="requestAdminUnlock()" class="gold-btn px-5 py-2.5 rounded-lg text-xs">Unlock with Admin PIN</button>
+        </div>
+      `;
+      return;
+    }
+
     const savedCfg = localStorage.getItem("hy_custom_firebase") || JSON.stringify(fileConfig, null, 2);
     container.innerHTML = `
       <div class="max-w-3xl space-y-6">
         <h2 class="text-lg font-bold">${t("settingsTitle")}</h2>
 
         <form onsubmit="saveSystemSettings(event)" class="silver-card p-5 space-y-4">
-          <h3 class="text-sm font-bold text-slate-800 border-b border-slate-100 pb-2">1. Company Profile & Branding</h3>
+          <h3 class="text-sm font-bold text-slate-800 border-b border-slate-100 pb-2">1. Company Profile, Currency & Branding</h3>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label class="text-xs text-slate-500 block mb-1">Company Name</label>
@@ -1309,15 +1654,23 @@ function renderMainContent() {
               <input name="companyAddress" value="${settings.companyAddress}" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
             </div>
             <div>
+              <label class="text-xs text-slate-500 block mb-1">Currency Code (e.g. ETB, USD)</label>
+              <input name="currency" value="${settings.currency || "ETB"}" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="text-xs text-slate-500 block mb-1">Invoice & Statement Footer Note</label>
+              <input name="receiptFooter" value="${settings.receiptFooter || ""}" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
+            </div>
+            <div class="sm:col-span-2">
               <label class="text-xs text-slate-500 block mb-1">Upload Custom Logo (PNG/JPG)</label>
               <input type="file" accept="image/*" onchange="handleLogoUpload(event)" class="w-full p-2 border border-slate-300 rounded-lg text-xs bg-slate-50" />
             </div>
           </div>
 
-          <h3 class="text-sm font-bold text-slate-800 border-b border-slate-100 pb-2 pt-2">2. Business Rules & Security</h3>
+          <h3 class="text-sm font-bold text-slate-800 border-b border-slate-100 pb-2 pt-2">2. Business Rules & Role Security</h3>
           <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
             <div>
-              <label class="text-xs text-slate-500 block mb-1">Low Stock Alert Threshold</label>
+              <label class="text-xs text-slate-500 block mb-1">Low Stock Threshold</label>
               <input type="number" name="lowStockThreshold" value="${settings.lowStockThreshold}" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
             </div>
             <div>
@@ -1325,20 +1678,24 @@ function renderMainContent() {
               <input type="number" min="1" name="defaultCreditDays" value="${settings.defaultCreditDays || 15}" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
             </div>
             <div>
+              <label class="text-xs text-slate-500 block mb-1">Admin Unlock PIN</label>
+              <input type="password" name="adminPin" value="${settings.adminPin || "1234"}" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
+            </div>
+            <div>
               <label class="text-xs text-slate-500 block mb-1">Active User Role</label>
               <select name="userRole" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm">
-                <option value="Admin" ${settings.userRole === "Admin" ? "selected" : ""}>Admin (Full Access + Profit)</option>
+                <option value="Admin" ${settings.userRole === "Admin" ? "selected" : ""}>Admin (Full Access)</option>
                 <option value="Sales" ${settings.userRole === "Sales" ? "selected" : ""}>Sales / Storekeeper</option>
               </select>
             </div>
-            <div class="flex flex-col justify-center gap-2 pt-2">
-              <label class="flex items-center gap-2 text-xs font-medium">
-                <input type="checkbox" name="enforceCreditLimit" ${settings.enforceCreditLimit ? "checked" : ""} /> Block Over-Credit Limit
-              </label>
-              <label class="flex items-center gap-2 text-xs font-medium">
-                <input type="checkbox" name="requireLogin" ${settings.requireLogin ? "checked" : ""} /> Require Login Screen
-              </label>
-            </div>
+          </div>
+          <div class="flex flex-wrap gap-6 pt-1">
+            <label class="flex items-center gap-2 text-xs font-medium">
+              <input type="checkbox" name="enforceCreditLimit" ${settings.enforceCreditLimit ? "checked" : ""} /> Block Over-Credit Limit
+            </label>
+            <label class="flex items-center gap-2 text-xs font-medium">
+              <input type="checkbox" name="requireLogin" ${settings.requireLogin ? "checked" : ""} /> Require Login Screen
+            </label>
           </div>
 
           <div class="flex justify-end pt-2">
@@ -1347,8 +1704,20 @@ function renderMainContent() {
         </form>
 
         <div class="silver-card p-5 space-y-3">
+          <h3 class="text-sm font-bold text-slate-800">3. Full Data Backup & Restore (JSON)</h3>
+          <p class="text-xs text-slate-500">Download a full JSON backup of all suppliers, products, distributors, dispatches, returns, and payments, or restore from a saved file.</p>
+          <div class="flex flex-wrap items-center gap-3">
+            <button type="button" onclick="exportFullBackup()" class="px-4 py-2 rounded-lg border border-slate-300 bg-white text-xs font-semibold hover:bg-slate-50">💾 Download Full JSON Backup</button>
+            <label class="px-4 py-2 rounded-lg border border-slate-300 bg-slate-50 text-xs font-semibold hover:bg-yellow-50 cursor-pointer">
+              📂 Restore JSON Backup
+              <input type="file" accept=".json,application/json" onchange="importFullBackup(event)" class="hidden" />
+            </label>
+          </div>
+        </div>
+
+        <div class="silver-card p-5 space-y-3">
           <div class="flex justify-between items-center">
-            <h3 class="text-sm font-bold text-slate-800">3. Firebase Live Connection Config (JSON)</h3>
+            <h3 class="text-sm font-bold text-slate-800">4. Firebase Live Connection Config (JSON)</h3>
             <span class="text-xs text-slate-500">Paste from Firebase Console</span>
           </div>
           <textarea id="firebaseConfigBox" rows="8" class="w-full font-mono text-xs p-3 bg-slate-900 text-emerald-300 rounded-xl">${savedCfg}</textarea>
@@ -1380,14 +1749,60 @@ window.saveSystemSettings = function(e) {
   settings.companyName = fd.get("companyName");
   settings.companyPhone = fd.get("companyPhone");
   settings.companyAddress = fd.get("companyAddress");
+  settings.currency = (fd.get("currency") || "ETB").trim();
+  settings.receiptFooter = fd.get("receiptFooter") || "";
   settings.lowStockThreshold = Number(fd.get("lowStockThreshold"));
   settings.defaultCreditDays = Math.max(1, Number(fd.get("defaultCreditDays") || 15));
+  settings.adminPin = fd.get("adminPin") || "1234";
   settings.userRole = fd.get("userRole");
   settings.enforceCreditLimit = fd.get("enforceCreditLimit") === "on";
   settings.requireLogin = fd.get("requireLogin") === "on";
   localStorage.setItem("hy_settings", JSON.stringify(settings));
   renderAll();
   alert("Settings saved successfully!");
+};
+
+window.exportFullBackup = function() {
+  const payload = {
+    exportedAt: new Date().toISOString(),
+    settings,
+    state
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `HY_Distributor_Backup_${todayStr()}.json`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+};
+
+window.importFullBackup = function(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(evt) {
+    try {
+      const parsed = JSON.parse(evt.target.result);
+      if (!parsed.state || !Array.isArray(parsed.state.products)) {
+        throw new Error("Invalid backup structure");
+      }
+      if (!confirm("Restore this backup? Current local data will be replaced.")) return;
+      Object.assign(state, parsed.state);
+      if (parsed.settings) {
+        Object.assign(settings, parsed.settings);
+        localStorage.setItem("hy_settings", JSON.stringify(settings));
+      }
+      saveDemo();
+      renderAll();
+      alert("Backup restored successfully!");
+    } catch (err) {
+      alert("Failed to restore backup: " + err.message);
+    }
+  };
+  reader.readAsText(file);
 };
 
 window.saveFirebaseConfig = function() {
@@ -1455,7 +1870,7 @@ function renderDispatchCart() {
 }
 
 // Modals
-window.openModal = function(type, preselectDistributorId = "") {
+window.openModal = function(type, preselectId = "") {
   const modal = document.getElementById("modalOverlay");
   const body = document.getElementById("modalContent");
   modal.classList.remove("hidden");
@@ -1526,7 +1941,7 @@ window.openModal = function(type, preselectDistributorId = "") {
     `;
   } else if (type === "dispatch") {
     dispatchCart = state.products.length > 0 ? [{ productId: state.products[0].id, qty: 1 }] : [];
-    const defaultDue = addDaysToDateStr(new Date().toISOString().split("T")[0], settings.defaultCreditDays || 15);
+    const defaultDue = addDaysToDateStr(todayStr(), settings.defaultCreditDays || 15);
     body.innerHTML = `
       <h3 class="text-lg font-bold mb-3">${t("newDispatch")}</h3>
       <form onsubmit="submitDispatch(event)" class="space-y-3">
@@ -1543,7 +1958,7 @@ window.openModal = function(type, preselectDistributorId = "") {
           <span class="font-medium">Grand Total:</span>
           <span id="dispatchGrandTotal" class="font-extrabold text-slate-900">0.00</span>
         </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
           <div>
             <label class="text-[11px] text-slate-500 block mb-1">Upfront Cash Paid</label>
             <input required type="number" step="0.01" min="0" name="paidAmount" value="0" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
@@ -1551,6 +1966,14 @@ window.openModal = function(type, preselectDistributorId = "") {
           <div>
             <label class="text-[11px] text-slate-500 block mb-1">Credit Due Date</label>
             <input type="date" name="dueDateStr" value="${defaultDue}" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
+          </div>
+          <div>
+            <label class="text-[11px] text-slate-500 block mb-1">Delivery Status</label>
+            <select name="status" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm">
+              <option value="Delivered">Delivered</option>
+              <option value="In Transit">In Transit</option>
+              <option value="Pending">Pending</option>
+            </select>
           </div>
         </div>
         <div class="flex justify-end gap-2 pt-2">
@@ -1586,7 +2009,7 @@ window.openModal = function(type, preselectDistributorId = "") {
       <form onsubmit="submitPayment(event)" class="space-y-3">
         <select required name="distributorId" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm">
           <option value="">-- Select Distributor --</option>
-          ${state.distributors.map(d => `<option value="${d.id}" ${d.id === preselectDistributorId ? "selected" : ""}>${d.name} (Due: ${fmt(d.currentBalance)})</option>`).join("")}
+          ${state.distributors.map(d => `<option value="${d.id}" ${d.id === preselectId ? "selected" : ""}>${d.name} (Due: ${fmt(d.currentBalance)})</option>`).join("")}
         </select>
         <input required type="number" step="0.01" min="1" name="amount" placeholder="Payment Amount (${settings.currency})" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
         <select required name="method" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm">
@@ -1594,6 +2017,49 @@ window.openModal = function(type, preselectDistributorId = "") {
           <option value="Telebirr">Telebirr</option>
           <option value="Bank Transfer">Bank Transfer</option>
         </select>
+        <input name="note" placeholder="Reference / Note (optional)" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-lg border border-slate-300 text-sm">${t("cancel")}</button>
+          <button type="submit" class="gold-btn px-4 py-2 rounded-lg text-sm">${t("save")}</button>
+        </div>
+      </form>
+    `;
+  } else if (type === "supplierPayment") {
+    body.innerHTML = `
+      <h3 class="text-lg font-bold mb-4">${t("paySupplier")}</h3>
+      <form onsubmit="submitSupplierPayment(event)" class="space-y-3">
+        <select required name="supplierId" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm">
+          <option value="">-- Select Supplier --</option>
+          ${state.suppliers.map(s => `<option value="${s.id}" ${s.id === preselectId ? "selected" : ""}>${s.name} (Owed: ${fmt(s.balanceOwed)})</option>`).join("")}
+        </select>
+        <input required type="number" step="0.01" min="1" name="amount" placeholder="Amount Paid (${settings.currency})" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
+        <select required name="method" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm">
+          <option value="Bank Transfer">Bank Transfer</option>
+          <option value="Cash">Cash</option>
+          <option value="Telebirr">Telebirr</option>
+        </select>
+        <input name="note" placeholder="Bank Ref / Note (optional)" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-lg border border-slate-300 text-sm">${t("cancel")}</button>
+          <button type="submit" class="gold-btn px-4 py-2 rounded-lg text-sm">${t("save")}</button>
+        </div>
+      </form>
+    `;
+  } else if (type === "followUp") {
+    const dist = state.distributors.find(d => d.id === preselectId);
+    if (!dist) return;
+    body.innerHTML = `
+      <h3 class="text-lg font-bold mb-2">Credit Collection Follow-up</h3>
+      <p class="text-xs text-slate-500 mb-4">${dist.name} • Due: <strong>${settings.currency} ${fmt(dist.currentBalance)}</strong></p>
+      <form onsubmit="submitFollowUp(event, '${dist.id}')" class="space-y-3">
+        <div>
+          <label class="text-xs text-slate-500 block mb-1">Next Follow-up / Promise Date</label>
+          <input type="date" name="followUpDate" value="${dist.followUpDate || ""}" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
+        </div>
+        <div>
+          <label class="text-xs text-slate-500 block mb-1">Collection Note</label>
+          <textarea name="followUpNote" rows="3" placeholder="e.g. Called manager, promised payment on Monday..." class="w-full p-2.5 border border-slate-300 rounded-lg text-sm">${dist.followUpNote || ""}</textarea>
+        </div>
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-lg border border-slate-300 text-sm">${t("cancel")}</button>
           <button type="submit" class="gold-btn px-4 py-2 rounded-lg text-sm">${t("save")}</button>
@@ -1629,7 +2095,7 @@ window.submitProduct = async function(e) {
 window.submitDistributor = async function(e) {
   e.preventDefault();
   const fd = new FormData(e.target);
-  const data = { name: fd.get("name"), phone: fd.get("phone"), zone: fd.get("zone"), creditLimit: Number(fd.get("creditLimit")), currentBalance: 0 };
+  const data = { name: fd.get("name"), phone: fd.get("phone"), zone: fd.get("zone"), creditLimit: Number(fd.get("creditLimit")), currentBalance: 0, followUpNote: "", followUpDate: "" };
   if (isFirebaseConnected) await addDoc(collection(db, "distributors"), data);
   else { state.distributors.push({ id: "dist_" + Date.now(), ...data }); saveDemo(); renderAll(); }
   closeModal();
@@ -1647,7 +2113,7 @@ window.submitStockIn = async function(e) {
   const entry = {
     entryCode: "STK-" + Math.floor(1000 + Math.random() * 9000),
     supplierId: sup.id, supplierName: sup.name, productId: prod.id, productName: prod.name,
-    qty, totalCost, paidAmount, dateStr: new Date().toISOString().split("T")[0],
+    qty, totalCost, paidAmount, dateStr: todayStr(),
     createdAt: isFirebaseConnected ? serverTimestamp() : Date.now()
   };
   if (isFirebaseConnected) {
@@ -1667,8 +2133,9 @@ window.submitDispatch = async function(e) {
   const fd = new FormData(e.target);
   const dist = state.distributors.find(d => d.id === fd.get("distributorId"));
   const paidAmount = Number(fd.get("paidAmount"));
-  const dateStr = new Date().toISOString().split("T")[0];
+  const dateStr = todayStr();
   const dueDateStr = fd.get("dueDateStr") || addDaysToDateStr(dateStr, settings.defaultCreditDays || 15);
+  const status = fd.get("status") || "Delivered";
 
   let totalAmount = 0;
   let totalCost = 0;
@@ -1695,7 +2162,7 @@ window.submitDispatch = async function(e) {
   const disp = {
     dispatchCode: "DISP-" + Math.floor(1000 + Math.random() * 9000),
     distributorId: dist.id, distributorName: dist.name, items,
-    totalAmount, totalCost, paidAmount, balanceDue, status: "Delivered",
+    totalAmount, totalCost, paidAmount, balanceDue, status,
     dateStr, dueDateStr,
     createdAt: isFirebaseConnected ? serverTimestamp() : Date.now()
   };
@@ -1730,7 +2197,7 @@ window.submitReturn = async function(e) {
     distributorId: dist.id, distributorName: dist.name,
     productId: prod.id, productName: prod.name,
     qty, creditValue, reason: fd.get("reason"),
-    dateStr: new Date().toISOString().split("T")[0],
+    dateStr: todayStr(),
     createdAt: isFirebaseConnected ? serverTimestamp() : Date.now()
   };
   if (isFirebaseConnected) {
@@ -1754,7 +2221,7 @@ window.submitPayment = async function(e) {
   const pay = {
     paymentCode: "PAY-" + Math.floor(1000 + Math.random() * 9000),
     partyType: "Distributor", partyId: dist.id, partyName: dist.name,
-    amount, method: fd.get("method"), dateStr: new Date().toISOString().split("T")[0],
+    amount, method: fd.get("method"), note: fd.get("note") || "", dateStr: todayStr(),
     createdAt: isFirebaseConnected ? serverTimestamp() : Date.now()
   };
 
@@ -1788,6 +2255,47 @@ window.submitPayment = async function(e) {
       d.balanceDue = Math.max(0, curDue - applyAmt);
       remainingToApply -= applyAmt;
     }
+    saveDemo(); renderAll();
+  }
+  closeModal();
+};
+
+window.submitSupplierPayment = async function(e) {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  const sup = state.suppliers.find(s => s.id === fd.get("supplierId"));
+  const amount = Number(fd.get("amount"));
+  const pay = {
+    paymentCode: "SUP-PAY-" + Math.floor(1000 + Math.random() * 9000),
+    partyType: "Supplier", partyId: sup.id, partyName: sup.name,
+    amount, method: fd.get("method"), note: fd.get("note") || "", dateStr: todayStr(),
+    createdAt: isFirebaseConnected ? serverTimestamp() : Date.now()
+  };
+
+  if (isFirebaseConnected) {
+    await addDoc(collection(db, "payments"), pay);
+    await updateDoc(doc(db, "suppliers", sup.id), { balanceOwed: increment(-amount) });
+  } else {
+    state.payments.unshift({ id: "pay_" + Date.now(), ...pay });
+    sup.balanceOwed = Math.max(0, Number(sup.balanceOwed || 0) - amount);
+    saveDemo(); renderAll();
+  }
+  closeModal();
+};
+
+window.submitFollowUp = async function(e, distributorId) {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  const followUpDate = fd.get("followUpDate") || "";
+  const followUpNote = fd.get("followUpNote") || "";
+  const dist = state.distributors.find(d => d.id === distributorId);
+  if (!dist) return;
+
+  if (isFirebaseConnected) {
+    await updateDoc(doc(db, "distributors", distributorId), { followUpDate, followUpNote });
+  } else {
+    dist.followUpDate = followUpDate;
+    dist.followUpNote = followUpNote;
     saveDemo(); renderAll();
   }
   closeModal();
