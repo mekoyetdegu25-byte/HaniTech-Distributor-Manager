@@ -936,3 +936,29 @@ tbody tr:last-child td {
     max-width: 100%;
   }
 }
+
+
+.table-action {
+  border: 0;
+  border-radius: 7px;
+  padding: 7px 11px;
+  margin: 2px;
+  background: var(--gold);
+  color: var(--graphite);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.table-action.success {
+  background: var(--green-bg);
+  color: var(--green);
+}
+
+.table-action.danger {
+  background: var(--red-bg);
+  color: var(--red);
+}
+
+.table-action:hover {
+  opacity: 0.8;
+}
