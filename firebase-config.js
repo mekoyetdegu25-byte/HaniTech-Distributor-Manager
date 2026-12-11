@@ -1,10 +1,9 @@
-// Replace with your Firebase Console Web App SDK Configuration
-// Or paste it directly inside the app's Settings tab!
+
 export const firebaseConfig = {
-  apiKey: "YOUR_API_KEY",
-  authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
-  projectId: "YOUR_PROJECT_ID",
-  storageBucket: "YOUR_PROJECT_ID.firebasestorage.app",
-  messagingSenderId: "YOUR_MESSAGING_SENDER_ID",
-  appId: "YOUR_APP_ID"
+  apiKey: "AIzaSyDQe35VGSOVhbvsSxHOFBXy7OZ1-w-Vr8Q",
+  authDomain: "hanitech-distributor-manager.firebaseapp.com",
+  projectId: "hanitech-distributor-manager",
+  storageBucket: "hanitech-distributor-manager.firebasestorage.app",
+  messagingSenderId: "910462085192",
+  appId: "1:910462085192:web:bc4c8a72455de1c94ed07d"
 };
