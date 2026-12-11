@@ -284,3 +284,8 @@ form button:disabled {
     flex-wrap: wrap;
   }
 }
+
+
+[hidden] {
+  display: none !important;
+}
