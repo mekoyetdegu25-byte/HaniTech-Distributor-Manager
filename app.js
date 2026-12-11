@@ -931,74 +931,97 @@ function renderMainContent() {
   const isAdmin = settings.userRole === "Admin";
 
   if (currentTab === "dashboard") {
+    const lowStockItems = state.products.filter(p => Number(p.stockQty || 0) <= Number(settings.lowStockThreshold || 0)).slice(0, 4);
+    const monthLabels = [];
+    const monthValues = [];
+    const now = new Date();
+    for (let offset = 5; offset >= 0; offset--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - offset, 1);
+      monthLabels.push(d.toLocaleString("en", { month: "short" }));
+      monthValues.push(state.dispatches.filter(x => {
+        const raw = x.dateStr || x.createdAt || "";
+        const dt = raw?.toDate ? raw.toDate() : new Date(raw);
+        return !Number.isNaN(dt.getTime()) && dt.getMonth() === d.getMonth() && dt.getFullYear() === d.getFullYear();
+      }).reduce((sum, x) => sum + Number(x.totalAmount || 0), 0));
+    }
+    const maxMonthValue = Math.max(1, ...monthValues);
+    const chartPoints = monthValues.map((v, i) => `${24 + i * 62},${142 - (v / maxMonthValue) * 108}`).join(" ");
+    const chartArea = `24,142 ${chartPoints} ${24 + (monthValues.length - 1) * 62},142`;
+    const kpi = (icon, label, value, hint, extraClass = "") => `
+      <div class="silver-card p-5 dashboard-kpi">
+        <div class="kpi-icon ${extraClass}">${icon}</div>
+        <div class="kpi-copy"><p class="text-xs font-medium text-slate-500">${label}</p><p class="text-2xl font-bold text-slate-900 mt-1">${value}</p><span class="kpi-hint">${hint}</span></div>
+      </div>`;
     container.innerHTML = `
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        <div class="silver-card p-5">
-          <p class="text-xs font-medium text-slate-500 uppercase">${t("totalSales")}</p>
-          <p class="text-2xl font-bold text-slate-900 mt-2">${settings.currency} ${fmt(totalSales)}</p>
-          ${isAdmin ? `<p class="text-xs font-semibold text-emerald-600 mt-1.5">${t("grossProfit")}: ${settings.currency} ${fmt(grossProfit)}</p>` : ""}
-        </div>
-        <div class="silver-card p-5">
-          <p class="text-xs font-medium text-slate-500 uppercase">${t("availableStock")}</p>
-          <p class="text-2xl font-bold text-slate-900 mt-2">${totalStockUnits.toLocaleString()} ${t("units")}</p>
-          <span class="inline-block mt-1.5 text-xs font-medium text-amber-800 bg-yellow-100 px-2 py-0.5 rounded">${state.products.length} SKUs</span>
-        </div>
-        <div class="silver-card p-5">
-          <p class="text-xs font-medium text-slate-500 uppercase">${t("unpaidCredit")}</p>
-          <p class="text-2xl font-bold text-rose-600 mt-2">${settings.currency} ${fmt(unpaidCredit)}</p>
-          <span class="inline-block mt-1.5 text-xs font-medium text-rose-700 bg-rose-50 px-2 py-0.5 rounded">Receivables</span>
-        </div>
-        <div class="silver-card p-5">
-          <p class="text-xs font-medium text-slate-500 uppercase">${t("activeDistributors")}</p>
-          <p class="text-2xl font-bold text-slate-900 mt-2">${state.distributors.length} ${t("agents")}</p>
-          <span class="inline-block mt-1.5 text-xs font-medium text-slate-600 bg-slate-100 px-2 py-0.5 rounded">Role: ${settings.userRole}</span>
-        </div>
+      <div class="dashboard-heading">
+        <div><p class="dashboard-overline">HY DISTRIBUTION OVERVIEW</p><h1>Dashboard</h1><p>Welcome back. Here's what's happening with your business.</p></div>
+        <div class="dashboard-date"><span>▦</span> ${now.toLocaleDateString("en",{month:"short",day:"numeric",year:"numeric"})}</div>
       </div>
-
-      <div class="silver-card p-5">
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-5 dashboard-kpis">
+        ${kpi("▣",t("totalSales"),`${settings.currency} ${fmt(totalSales)}`,isAdmin ? `${t("grossProfit")}: ${settings.currency} ${fmt(grossProfit)}` : `${state.dispatches.length} dispatches`,"gold")}
+        ${kpi("⬡",t("availableStock"),`${totalStockUnits.toLocaleString()} ${t("units")}`,`${state.products.length} active SKUs`,"silver")}
+        ${kpi("♟",t("activeDistributors"),`${state.distributors.length}`,`${t("agents")} registered`,"gold")}
+        ${kpi("₵",t("unpaidCredit"),`${settings.currency} ${fmt(unpaidCredit)}`,`Outstanding receivables`,"silver")}
+      </div>
+      <div class="dashboard-main-grid">
+        <section class="silver-card p-5 sales-chart-card">
+          <div class="section-heading"><div><h2>Sales Overview</h2><p>Dispatch value for the last six months</p></div><span class="chart-period">Last 6 Months⌄</span></div>
+          <div class="chart-wrap">
+            <div class="chart-y-labels"><span>${fmt(maxMonthValue)}</span><span>${fmt(maxMonthValue*.66)}</span><span>${fmt(maxMonthValue*.33)}</span><span>0</span></div>
+            <svg class="sales-chart" viewBox="0 0 380 170" role="img" aria-label="Sales trend for last six months">
+              <defs><linearGradient id="salesFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="#F4C400" stop-opacity=".38"/><stop offset="100%" stop-color="#F4C400" stop-opacity=".02"/></linearGradient></defs>
+              <path d="M24 34H354 M24 70H354 M24 106H354 M24 142H354" stroke="#ECEDEF" stroke-width="1" fill="none"/>
+              <polygon points="${chartArea}" fill="url(#salesFill)"/>
+              <polyline points="${chartPoints}" fill="none" stroke="#E8B600" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+              ${monthValues.map((v,i)=>`<circle cx="${24+i*62}" cy="${142-(v/maxMonthValue)*108}" r="4" fill="#fff" stroke="#E8B600" stroke-width="2"/>`).join("")}
+            </svg>
+            <div class="chart-x-labels">${monthLabels.map(m=>`<span>${m}</span>`).join("")}</div>
+          </div>
+          <div class="chart-footer"><span><i></i> Total dispatched sales</span><strong>${settings.currency} ${fmt(totalSales)}</strong></div>
+        </section>
+        <section class="silver-card p-5 stock-alert-card">
+          <div class="section-heading"><div><h2>Stock Alert</h2><p>Inventory requiring attention</p></div><span class="alert-small-count">${lowStockItems.length}</span></div>
+          ${lowStockItems.length ? lowStockItems.map(p=>`<div class="stock-alert-row"><span class="stock-alert-icon">!</span><div><b>${p.name}</b><small>Low stock · ${p.stockQty} remaining</small></div></div>`).join("") : `<div class="empty-alert"><span>✓</span><b>Stock levels look good</b><small>No products below the alert threshold.</small></div>`}
+          <button class="text-link" onclick="switchTab('products')">View inventory →</button>
+        </section>
+      </div>
+      <div class="dashboard-lower-grid">
+        <section class="silver-card p-5">
+          <div class="section-heading"><div><h2>Quick Actions</h2><p>Common tasks for your daily operations</p></div></div>
+          <div class="quick-actions-grid">
+            <button onclick="openModal('dispatch')" class="quick-action"><span class="quick-action-icon gold">▣</span><b>New Dispatch</b><small>Create stock dispatch</small></button>
+            <button onclick="openModal('distributor')" class="quick-action"><span class="quick-action-icon silver">♟</span><b>Add Distributor</b><small>Register a new agent</small></button>
+            <button onclick="openModal('stockIn')" class="quick-action"><span class="quick-action-icon gold">⬡</span><b>Stock Entry</b><small>Receive new inventory</small></button>
+            <button onclick="switchTab('reports')" class="quick-action"><span class="quick-action-icon silver">▥</span><b>View Reports</b><small>Analyze performance</small></button>
+          </div>
+        </section>
+        <section class="silver-card p-5 recent-activity-card">
+          <div class="section-heading"><div><h2>Recent Activity</h2><p>Latest dispatch updates</p></div><button class="text-link" onclick="switchTab('dispatch')">View all →</button></div>
+          ${state.dispatches.slice(0,4).length ? state.dispatches.slice(0,4).map(d=>`<div class="activity-row"><span class="activity-dot">✓</span><div><b>${d.distributorName || "Distributor"}</b><small>${d.dispatchCode || "Dispatch"} · ${d.status || "Recorded"}</small></div><strong>${settings.currency} ${fmt(d.totalAmount || 0)}</strong></div>`).join("") : `<div class="empty-alert"><span>↗</span><b>No activity yet</b><small>Your recent dispatches will appear here.</small></div>`}
+        </section>
+      </div>
+      <section class="silver-card p-5 dashboard-recent-table">
         <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-          <h2 class="text-base font-bold text-slate-900">${t("recentDispatches")}</h2>
+          <div><h2 class="text-base font-bold text-slate-900">${t("recentDispatches")}</h2><p class="text-xs text-slate-500 mt-1">Latest transactions across your distribution network</p></div>
           <div class="flex flex-wrap gap-2">
-            <button onclick="exportToCSV('dispatches')" class="px-3 py-2 rounded-lg text-xs font-semibold border border-slate-300 bg-white hover:bg-slate-50">📥 ${t("exportCsv")}</button>
-            <button onclick="openModal('stockIn')" class="px-3 py-2 rounded-lg text-xs font-semibold border border-slate-300 bg-white hover:bg-slate-50">${t("newStockIn")}</button>
+            <button onclick="exportToCSV('dispatches')" class="px-3 py-2 rounded-lg text-xs font-semibold border border-slate-300 bg-white">↓ ${t("exportCsv")}</button>
+            <button onclick="openModal('stockIn')" class="px-3 py-2 rounded-lg text-xs font-semibold border border-slate-300 bg-white">${t("newStockIn")}</button>
             <button onclick="openModal('dispatch')" class="gold-btn px-3.5 py-2 rounded-lg text-xs">${t("newDispatch")}</button>
           </div>
         </div>
         <div class="overflow-x-auto">
           <table class="w-full text-left border-collapse text-sm">
-            <thead>
-              <tr class="border-b border-slate-200 text-slate-500 text-xs uppercase">
-                <th class="py-3 px-2">ID / Date</th>
-                <th class="py-3 px-2">Distributor</th>
-                <th class="py-3 px-2">Items</th>
-                <th class="py-3 px-2">Total</th>
-                <th class="py-3 px-2">Balance</th>
-                <th class="py-3 px-2">Status</th>
-                <th class="py-3 px-2 text-right">Receipt</th>
-              </tr>
-            </thead>
+            <thead><tr class="border-b border-slate-200 text-slate-500 text-xs uppercase"><th class="py-3 px-2">ID / Date</th><th class="py-3 px-2">Distributor</th><th class="py-3 px-2">Items</th><th class="py-3 px-2">Total</th><th class="py-3 px-2">Balance</th><th class="py-3 px-2">Status</th><th class="py-3 px-2 text-right">Receipt</th></tr></thead>
             <tbody class="divide-y divide-slate-100">
               ${state.dispatches.slice(0, 10).map(d => {
                 const itemsText = (d.items || [{ productName: d.productName, qty: d.qty }]).map(i => `${i.productName} (${i.qty})`).join(", ");
-                return `
-                <tr class="hover:bg-slate-50">
-                  <td class="py-3 px-2"><span class="font-mono text-xs font-bold block">${d.dispatchCode}</span><span class="text-[11px] text-slate-400">${d.dateStr || ""}</span></td>
-                  <td class="py-3 px-2 font-medium">${d.distributorName}</td>
-                  <td class="py-3 px-2 text-slate-600 text-xs max-w-xs">${itemsText}</td>
-                  <td class="py-3 px-2 font-semibold">${fmt(d.totalAmount)}</td>
-                  <td class="py-3 px-2 font-semibold ${d.balanceDue > 0 ? 'text-rose-600' : 'text-emerald-600'}">${fmt(d.balanceDue)}</td>
-                  <td class="py-3 px-2">
-                    <span class="px-2 py-0.5 rounded text-[11px] font-semibold ${d.status === 'Delivered' ? 'bg-emerald-100 text-emerald-800' : d.status === 'In Transit' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-700'}">${d.status || 'Delivered'}</span>
-                  </td>
-                  <td class="py-3 px-2 text-right">
-                    <button onclick="printDispatchReceipt('${d.id}')" class="px-2.5 py-1 rounded border border-slate-300 text-xs hover:bg-yellow-50">🖨️ PDF</button>
-                  </td>
-                </tr>`;
+                return `<tr class="hover:bg-slate-50"><td class="py-3 px-2"><span class="font-mono text-xs font-bold block">${d.dispatchCode}</span><span class="text-[11px] text-slate-400">${d.dateStr || ""}</span></td><td class="py-3 px-2 font-medium">${d.distributorName}</td><td class="py-3 px-2 text-slate-600 text-xs max-w-xs">${itemsText}</td><td class="py-3 px-2 font-semibold">${fmt(d.totalAmount)}</td><td class="py-3 px-2 font-semibold ${d.balanceDue > 0 ? 'text-rose-600' : 'text-emerald-600'}">${fmt(d.balanceDue)}</td><td class="py-3 px-2"><span class="px-2 py-0.5 rounded text-[11px] font-semibold ${d.status === 'Delivered' ? 'bg-emerald-100 text-emerald-800' : d.status === 'In Transit' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-700'}">${d.status || 'Delivered'}</span></td><td class="py-3 px-2 text-right"><button onclick="printDispatchReceipt('${d.id}')" class="px-2.5 py-1 rounded border border-slate-300 text-xs">Print</button></td></tr>`;
               }).join("")}
+              ${state.dispatches.length === 0 ? `<tr><td colspan="7" class="py-8 text-center text-slate-400">No dispatch records yet. Create your first dispatch to get started.</td></tr>` : ""}
             </tbody>
           </table>
         </div>
-      </div>
+      </section>
     `;
   } else if (currentTab === "suppliers") {
     container.innerHTML = `

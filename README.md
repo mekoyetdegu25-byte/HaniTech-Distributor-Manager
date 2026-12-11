@@ -1,19 +1,40 @@
 # HY Distributor Manager
 
-A lightweight bilingual (**English / አማርኛ**) Distributor, Inventory, Credit, and Financial Management web application built with Vanilla JS, Tailwind CSS, and Firebase (with automatic LocalStorage Demo Mode).
+Responsive, bilingual (English / አማርኛ) distributor, inventory, credit and financial management web application built with Vanilla JavaScript, Tailwind CSS and Firebase, with LocalStorage Demo Mode.
 
-## Features Included
-- **Dashboard:** Live KPIs for Total Sales, Estimated Gross Profit (Admin only), Available Stock, Unpaid Credit, and Recent Dispatches.
-- **Suppliers & Stock-In:** Manage suppliers, record stock-in deliveries, track supplier payables, record supplier payments, and view supplier account statements.
-- **Warehouse Stock:** Track SKUs, cost prices (Admin only), selling prices, and low-stock threshold alerts.
-- **Distributors:** Manage distributor territories, credit limits, credit usage meters, and full statements of account.
-- **Stock & Dispatch:** Multi-item dispatch builder with automatic stock deduction, credit limit enforcement, status tracking (`Pending` / `In Transit` / `Delivered`), search/date filters, CSV export, and printable PDF invoices.
-- **Sales Returns:** Record returned goods, restore stock, and automatically credit distributor balances.
-- **Credit & Receivables:** Track credit aging (`Overdue`, `Due Soon`, `Active`), search by distributor/phone, filter by zone or aging status, record follow-up notes & next promise dates, and apply payments oldest-first (FIFO).
-- **Payments & Collections:** Record payments from distributors and payments made to suppliers across Cash, Telebirr, and Bank Transfer.
-- **Reports & Analytics:** Quick date presets (`Today`, `This Week`, `This Month`, `All Time`), custom date ranges, Gross & Net Profit (after returns), Payment Method breakdown, Returns & Supplier Payables summary, Product Sales & Profit breakdown, Distributor rankings, and multi-type CSV exports.
-- **Settings & Backup:** Configure company profile, custom logo, currency, receipt footer note, low-stock threshold, credit terms, Admin PIN protection for role switching, full JSON backup export/import, and live Firebase configuration.
+## Design
+
+The interface follows the supplied HY logo and reference mockup:
+- Gold / yellow accents, silver surfaces, graphite sidebar and white workspace.
+- Full-screen split-panel login page on desktop and a compact mobile login layout.
+- Dark desktop navigation, responsive tablet navigation and fixed mobile bottom navigation.
+- Dashboard with live business KPIs, six-month dispatch sales visualization, stock alerts, quick actions, recent activity and dispatch table.
+- The supplied HY logo is included as `hy-logo.png`.
+
+## Existing application features
+
+- Dashboard: sales, estimated gross profit (Admin only), available stock, unpaid credit, active distributors and recent dispatches.
+- Suppliers & Stock-In: supplier directory, stock entries, supplier payables and supplier payments.
+- Warehouse Stock: SKUs, cost and selling prices, stock quantities and low-stock alerts.
+- Distributors: territories, credit limits, credit usage and account statements.
+- Stock & Dispatch: multi-item dispatch, stock deduction, credit limit enforcement, delivery status, filters, CSV export and printable invoices.
+- Sales Returns: returned goods, stock restoration and distributor balance adjustment.
+- Credit & Receivables: aging, distributor search, zone filters, follow-up notes and FIFO payment application.
+- Payments & Collections: Cash, Telebirr and Bank Transfer records.
+- Reports & Analytics: date filters, profit summaries, payment breakdowns, product and distributor reports and CSV exports.
+- Settings & Backup: company profile, custom logo, currency, receipt footer, thresholds, credit terms, Admin PIN, JSON backup and Firebase configuration.
 
 ## Setup
-1. Open `index.html` using a local web server (e.g. VS Code Live Server or `npx serve .`).
-2. To connect live cloud sync, paste your Firebase Web App JSON config inside the **Settings** tab or update `firebase-config.js`.
+
+1. Extract the ZIP file.
+2. Open the `hy-distributor-manager` folder using a local web server (for example VS Code Live Server or `npx serve .`).
+3. Open `index.html` in the browser.
+4. To enable Firebase cloud sync, enter your Firebase Web App configuration in the app Settings tab or update `firebase-config.js`.
+5. Configure Firebase Authentication (Email/Password) and deploy the Firestore rules appropriate for your production security model.
+
+## Important
+
+- `app.js` and the existing business workflows have been retained; the application shell, styling and dashboard presentation have been redesigned.
+- `firebase-config.js` still contains placeholder values. Replace them with your own Firebase project configuration before using cloud authentication.
+- The included Firestore rules are the original project rules. Review and tighten them for production; authenticated-only access is not a substitute for company-level authorization.
+- The dashboard chart is calculated from dispatch records in the selected six-month window; it is not sample chart data.
