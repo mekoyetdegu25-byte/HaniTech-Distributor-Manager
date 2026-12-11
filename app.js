@@ -27,12 +27,11 @@ let auth = null;
 let isFirebaseConnected = false;
 let currentUser = null;
 
-// Collapsible Settings State (Firebase config collapsed by default)
+// Collapsible Settings State
 const collapsibleState = {
   sec1: false,
   sec2: false,
-  sec3: false,
-  sec4: false
+  sec3: false
 };
 
 // Settings State
@@ -117,8 +116,7 @@ const i18n = {
     printReceipt: "Print / PDF",
     lowStockAlerts: "System Alerts",
     noAlerts: "All stock & credit levels are healthy.",
-    statusConnected: "Firebase Live Connected",
-    statusDemo: "Demo Mode (Local Storage)",
+    statusLive: "Live",
     units: "Units",
     agents: "Agents",
     save: "Save",
@@ -172,8 +170,7 @@ const i18n = {
     printReceipt: "ደረሰኝ አትም / PDF",
     lowStockAlerts: "የሲስተም ማንቂያዎች",
     noAlerts: "ሁሉም ዕቃዎች እና ክፍያዎች በጥሩ ሁኔታ ላይ ናቸው።",
-    statusConnected: "Firebase በቀጥታ ተገናኝቷል",
-    statusDemo: "የሙከራ ሁኔታ (Local Storage)",
+    statusLive: "Live",
     units: "ፍሬ/ካርቶን",
     agents: "አከፋፋዮች",
     save: "አስቀምጥ",
@@ -366,9 +363,11 @@ function initDataLayer() {
       }
     } catch (err) {
       console.error("Firebase init error:", err);
+      isFirebaseConnected = false;
       loadDemoData();
     }
   } else {
+    isFirebaseConnected = false;
     if (settings.requireLogin && !sessionStorage.getItem("hy_demo_logged_in")) {
       showLoginScreen();
     } else {
@@ -448,13 +447,13 @@ window.toggleCollapsible = function(key) {
 };
 
 function subscribeToCollections() {
-  onSnapshot(query(collection(db, "suppliers"), orderBy("name")), s => { state.suppliers = s.docs.map(d => ({ id: d.id, ...d.data() })); renderAll(); });
-  onSnapshot(query(collection(db, "products"), orderBy("name")), s => { state.products = s.docs.map(d => ({ id: d.id, ...d.data() })); renderAll(); });
-  onSnapshot(query(collection(db, "distributors"), orderBy("name")), s => { state.distributors = s.docs.map(d => ({ id: d.id, ...d.data() })); renderAll(); });
-  onSnapshot(query(collection(db, "stock_entries"), orderBy("createdAt", "desc")), s => { state.stockEntries = s.docs.map(d => ({ id: d.id, ...d.data() })); renderAll(); });
-  onSnapshot(query(collection(db, "dispatches"), orderBy("createdAt", "desc")), s => { state.dispatches = s.docs.map(d => ({ id: d.id, ...d.data() })); renderAll(); });
-  onSnapshot(query(collection(db, "returns"), orderBy("createdAt", "desc")), s => { state.returns = s.docs.map(d => ({ id: d.id, ...d.data() })); renderAll(); });
-  onSnapshot(query(collection(db, "payments"), orderBy("createdAt", "desc")), s => { state.payments = s.docs.map(d => ({ id: d.id, ...d.data() })); renderAll(); });
+  onSnapshot(query(collection(db, "suppliers"), orderBy("name")), s => { state.suppliers = s.docs.map(d => ({ id: d.id, ...d.data() })); renderAll(); }, err => console.error("suppliers error:", err));
+  onSnapshot(query(collection(db, "products"), orderBy("name")), s => { state.products = s.docs.map(d => ({ id: d.id, ...d.data() })); renderAll(); }, err => console.error("products error:", err));
+  onSnapshot(query(collection(db, "distributors"), orderBy("name")), s => { state.distributors = s.docs.map(d => ({ id: d.id, ...d.data() })); renderAll(); }, err => console.error("distributors error:", err));
+  onSnapshot(query(collection(db, "stock_entries"), orderBy("createdAt", "desc")), s => { state.stockEntries = s.docs.map(d => ({ id: d.id, ...d.data() })); renderAll(); }, err => console.error("stock_entries error:", err));
+  onSnapshot(query(collection(db, "dispatches"), orderBy("createdAt", "desc")), s => { state.dispatches = s.docs.map(d => ({ id: d.id, ...d.data() })); renderAll(); }, err => console.error("dispatches error:", err));
+  onSnapshot(query(collection(db, "returns"), orderBy("createdAt", "desc")), s => { state.returns = s.docs.map(d => ({ id: d.id, ...d.data() })); renderAll(); }, err => console.error("returns error:", err));
+  onSnapshot(query(collection(db, "payments"), orderBy("createdAt", "desc")), s => { state.payments = s.docs.map(d => ({ id: d.id, ...d.data() })); renderAll(); }, err => console.error("payments error:", err));
 }
 
 function loadDemoData() {
@@ -545,11 +544,10 @@ function updateConnectionBadge() {
   const badge = document.getElementById("firebaseBadge");
   if (!badge) return;
   if (isFirebaseConnected) {
-    badge.className = "block text-center px-3 py-1 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800 border border-emerald-300";
-    badge.textContent = "● " + t("statusConnected");
+    badge.className = "block text-center px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-300";
+    badge.textContent = "● " + t("statusLive");
   } else {
-    badge.className = "block text-center px-3 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-800 border border-amber-300";
-    badge.textContent = "● " + t("statusDemo");
+    badge.className = "hidden";
   }
 }
 
@@ -658,7 +656,12 @@ window.updateDispatchStatus = async function(dispatchId, newStatus) {
   const disp = state.dispatches.find(d => d.id === dispatchId);
   if (!disp) return;
   if (isFirebaseConnected) {
-    await updateDoc(doc(db, "dispatches", dispatchId), { status: newStatus });
+    try {
+      await updateDoc(doc(db, "dispatches", dispatchId), { status: newStatus });
+    } catch (err) {
+      console.error("Failed to update status:", err);
+      alert("Error updating status: " + err.message);
+    }
   } else {
     disp.status = newStatus;
     saveDemo();
@@ -840,8 +843,9 @@ window.exportToCSV = function(type) {
     state.returns.forEach(r => rows.push([r.returnCode, r.dateStr, r.distributorName, r.productName, r.qty, r.creditValue, r.reason]));
   }
 
-  const csvBody = rows.map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
-  const blob = new Blob(["\uFEFF" + csvBody], { type: "text/csv;charset=utf-8;" });
+  const csvBody = rows.map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("
+");
+  const blob = new Blob(["﻿" + csvBody], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
@@ -1209,7 +1213,7 @@ function renderMainContent() {
     `;
   } else if (currentTab === "dispatch") {
     const filtered = state.dispatches.filter(d => {
-      const matchText = !searchQuery || d.distributorName.toLowerCase().includes(searchQuery) || d.dispatchCode.toLowerCase().includes(searchQuery);
+      const matchText = !searchQuery || (d.distributorName || "").toLowerCase().includes(searchQuery) || (d.dispatchCode || "").toLowerCase().includes(searchQuery);
       const matchFrom = !filterDateFrom || (d.dateStr && d.dateStr >= filterDateFrom);
       const matchTo = !filterDateTo || (d.dateStr && d.dateStr <= filterDateTo);
       const matchStatus = filterStatus === "ALL" || (filterStatus === "UNPAID" && d.balanceDue > 0) || (filterStatus === "PAID" && d.balanceDue <= 0);
@@ -1697,14 +1701,13 @@ function renderMainContent() {
         <div class="max-w-md mx-auto silver-card p-6 text-center space-y-4 mt-8">
           <div class="text-3xl">🔒</div>
           <h2 class="text-lg font-bold text-slate-900">Admin Access Required</h2>
-          <p class="text-xs text-slate-500">System settings, role permissions, backups, and database configuration are locked while in <strong>Sales / Storekeeper</strong> mode.</p>
+          <p class="text-xs text-slate-500">System settings, role permissions, and backups are locked while in <strong>Sales / Storekeeper</strong> mode.</p>
           <button onclick="requestAdminUnlock()" class="gold-btn px-5 py-2.5 rounded-lg text-xs">Unlock with Admin PIN</button>
         </div>
       `;
       return;
     }
 
-    const savedCfg = localStorage.getItem("hy_custom_firebase") || JSON.stringify(fileConfig, null, 2);
     container.innerHTML = `
       <div class="max-w-3xl space-y-4">
         <h2 class="text-lg font-bold">${t("settingsTitle")}</h2>
@@ -1802,21 +1805,6 @@ function renderMainContent() {
             </div>
           </div>
         </div>
-
-        <div class="silver-card p-4 space-y-3">
-          <button type="button" onclick="toggleCollapsible('sec4')" class="collapsible-header">
-            <span>4. Firebase Live Connection Config (JSON)</span>
-            <span>${collapsibleState.sec4 ? "−" : "+"}</span>
-          </button>
-          <div class="collapsible-body ${collapsibleState.sec4 ? "" : "hidden"} space-y-3 pt-2">
-            <p class="text-xs text-slate-500">Connects this app to another Firebase project using custom JSON keys from Firebase Console.</p>
-            <textarea id="firebaseConfigBox" rows="8" class="w-full font-mono text-xs p-3 bg-slate-900 text-emerald-300 rounded-xl">${savedCfg}</textarea>
-            <div class="flex flex-wrap justify-between items-center gap-2">
-              <button onclick="resetDemoData()" class="px-3.5 py-2 rounded-lg border border-rose-300 text-rose-600 text-xs font-semibold hover:bg-rose-50">Reset Local Demo Data</button>
-              <button onclick="saveFirebaseConfig()" class="gold-btn px-4 py-2 rounded-lg text-xs">Connect Firebase & Reload</button>
-            </div>
-          </div>
-        </div>
       </div>
     `;
   }
@@ -1894,25 +1882,6 @@ window.importFullBackup = function(e) {
     }
   };
   reader.readAsText(file);
-};
-
-window.saveFirebaseConfig = function() {
-  const raw = document.getElementById("firebaseConfigBox").value.trim();
-  try {
-    const parsed = JSON.parse(raw);
-    if (!parsed.apiKey || !parsed.projectId) throw new Error("Missing apiKey or projectId");
-    localStorage.setItem("hy_custom_firebase", JSON.stringify(parsed));
-    location.reload();
-  } catch (err) {
-    alert("Invalid JSON format. Please paste valid JSON keys inside { ... }.");
-  }
-};
-
-window.resetDemoData = function() {
-  if (confirm("Reset local demo data to defaults?")) {
-    localStorage.removeItem("hy_demo_state_v5");
-    location.reload();
-  }
 };
 
 let dispatchCart = [];
@@ -2162,30 +2131,66 @@ window.closeModal = function() {
   document.getElementById("modalOverlay")?.classList.add("hidden");
 };
 
+async function persistRecord(collectionName, data, localList, prefix) {
+  if (isFirebaseConnected) {
+    try {
+      await addDoc(collection(db, collectionName), data);
+      return true;
+    } catch (err) {
+      console.error(`Firebase save error (${collectionName}), falling back to local:`, err);
+      alert("Firebase write note: " + err.message + "
+Saved locally so your entry is not lost.");
+    }
+  }
+  localList.unshift({ id: `${prefix}_${Date.now()}_${Math.floor(Math.random() * 1000)}`, ...data });
+  saveDemo();
+  renderAll();
+  return false;
+}
+
 window.submitSupplier = async function(e) {
   e.preventDefault();
   const fd = new FormData(e.target);
-  const data = { name: fd.get("name"), phone: fd.get("phone"), address: fd.get("address"), balanceOwed: 0 };
-  if (isFirebaseConnected) await addDoc(collection(db, "suppliers"), data);
-  else { state.suppliers.push({ id: "sup_" + Date.now(), ...data }); saveDemo(); renderAll(); }
+  const data = {
+    name: String(fd.get("name") || "").trim(),
+    phone: String(fd.get("phone") || "").trim(),
+    address: String(fd.get("address") || "").trim(),
+    balanceOwed: 0,
+    createdAt: isFirebaseConnected ? serverTimestamp() : Date.now()
+  };
+  await persistRecord("suppliers", data, state.suppliers, "sup");
   closeModal();
 };
 
 window.submitProduct = async function(e) {
   e.preventDefault();
   const fd = new FormData(e.target);
-  const data = { name: fd.get("name"), sku: fd.get("sku"), costPrice: Number(fd.get("costPrice")), unitPrice: Number(fd.get("unitPrice")), stockQty: Number(fd.get("stockQty")) };
-  if (isFirebaseConnected) await addDoc(collection(db, "products"), data);
-  else { state.products.push({ id: "prod_" + Date.now(), ...data }); saveDemo(); renderAll(); }
+  const data = {
+    name: String(fd.get("name") || "").trim(),
+    sku: String(fd.get("sku") || "").trim(),
+    costPrice: Number(fd.get("costPrice") || 0),
+    unitPrice: Number(fd.get("unitPrice") || 0),
+    stockQty: Number(fd.get("stockQty") || 0),
+    createdAt: isFirebaseConnected ? serverTimestamp() : Date.now()
+  };
+  await persistRecord("products", data, state.products, "prod");
   closeModal();
 };
 
 window.submitDistributor = async function(e) {
   e.preventDefault();
   const fd = new FormData(e.target);
-  const data = { name: fd.get("name"), phone: fd.get("phone"), zone: fd.get("zone"), creditLimit: Number(fd.get("creditLimit")), currentBalance: 0, followUpNote: "", followUpDate: "" };
-  if (isFirebaseConnected) await addDoc(collection(db, "distributors"), data);
-  else { state.distributors.push({ id: "dist_" + Date.now(), ...data }); saveDemo(); renderAll(); }
+  const data = {
+    name: String(fd.get("name") || "").trim(),
+    phone: String(fd.get("phone") || "").trim(),
+    zone: String(fd.get("zone") || "").trim(),
+    creditLimit: Number(fd.get("creditLimit") || 0),
+    currentBalance: 0,
+    followUpNote: "",
+    followUpDate: "",
+    createdAt: isFirebaseConnected ? serverTimestamp() : Date.now()
+  };
+  await persistRecord("distributors", data, state.distributors, "dist");
   closeModal();
 };
 
@@ -2194,8 +2199,12 @@ window.submitStockIn = async function(e) {
   const fd = new FormData(e.target);
   const sup = state.suppliers.find(s => s.id === fd.get("supplierId"));
   const prod = state.products.find(p => p.id === fd.get("productId"));
-  const qty = Number(fd.get("qty"));
-  const paidAmount = Number(fd.get("paidAmount"));
+  if (!sup || !prod) {
+    alert("Please select both a supplier and a product.");
+    return;
+  }
+  const qty = Number(fd.get("qty") || 0);
+  const paidAmount = Number(fd.get("paidAmount") || 0);
   const totalCost = qty * Number(prod.costPrice || 0);
   const owed = Math.max(0, totalCost - paidAmount);
   const entry = {
@@ -2204,13 +2213,25 @@ window.submitStockIn = async function(e) {
     qty, totalCost, paidAmount, dateStr: todayStr(),
     createdAt: isFirebaseConnected ? serverTimestamp() : Date.now()
   };
+
+  prod.stockQty = Number(prod.stockQty || 0) + qty;
+  sup.balanceOwed = Number(sup.balanceOwed || 0) + owed;
+
   if (isFirebaseConnected) {
-    await addDoc(collection(db, "stock_entries"), entry);
-    await updateDoc(doc(db, "products", prod.id), { stockQty: increment(qty) });
-    if (owed > 0) await updateDoc(doc(db, "suppliers", sup.id), { balanceOwed: increment(owed) });
+    try {
+      await addDoc(collection(db, "stock_entries"), entry);
+      await updateDoc(doc(db, "products", prod.id), { stockQty: increment(qty) });
+      if (owed > 0) await updateDoc(doc(db, "suppliers", sup.id), { balanceOwed: increment(owed) });
+    } catch (err) {
+      console.error("Stock-in Firebase error:", err);
+      state.stockEntries.unshift({ id: "stk_" + Date.now(), ...entry });
+      saveDemo();
+      renderAll();
+    }
   } else {
     state.stockEntries.unshift({ id: "stk_" + Date.now(), ...entry });
-    prod.stockQty += qty; sup.balanceOwed += owed; saveDemo(); renderAll();
+    saveDemo();
+    renderAll();
   }
   closeModal();
 };
@@ -2220,7 +2241,11 @@ window.submitDispatch = async function(e) {
   if (dispatchCart.length === 0) return;
   const fd = new FormData(e.target);
   const dist = state.distributors.find(d => d.id === fd.get("distributorId"));
-  const paidAmount = Number(fd.get("paidAmount"));
+  if (!dist) {
+    alert("Please select a distributor.");
+    return;
+  }
+  const paidAmount = Number(fd.get("paidAmount") || 0);
   const dateStr = todayStr();
   const dueDateStr = fd.get("dueDateStr") || addDaysToDateStr(dateStr, settings.defaultCreditDays || 15);
   const status = fd.get("status") || "Delivered";
@@ -2242,7 +2267,7 @@ window.submitDispatch = async function(e) {
   }
 
   const balanceDue = Math.max(0, totalAmount - paidAmount);
-  if (settings.enforceCreditLimit && (dist.currentBalance + balanceDue) > dist.creditLimit) {
+  if (settings.enforceCreditLimit && (Number(dist.currentBalance || 0) + balanceDue) > Number(dist.creditLimit || 0)) {
     alert(`Credit Limit Exceeded! Max allowed credit for ${dist.name} is ${fmt(dist.creditLimit)}.`);
     return;
   }
@@ -2255,20 +2280,29 @@ window.submitDispatch = async function(e) {
     createdAt: isFirebaseConnected ? serverTimestamp() : Date.now()
   };
 
+  for (const item of items) {
+    const prod = state.products.find(p => p.id === item.productId);
+    if (prod) prod.stockQty = Number(prod.stockQty || 0) - item.qty;
+  }
+  dist.currentBalance = Number(dist.currentBalance || 0) + balanceDue;
+
   if (isFirebaseConnected) {
-    await addDoc(collection(db, "dispatches"), disp);
-    for (const item of items) {
-      await updateDoc(doc(db, "products", item.productId), { stockQty: increment(-item.qty) });
+    try {
+      await addDoc(collection(db, "dispatches"), disp);
+      for (const item of items) {
+        await updateDoc(doc(db, "products", item.productId), { stockQty: increment(-item.qty) });
+      }
+      if (balanceDue > 0) await updateDoc(doc(db, "distributors", dist.id), { currentBalance: increment(balanceDue) });
+    } catch (err) {
+      console.error("Dispatch Firebase error:", err);
+      state.dispatches.unshift({ id: "disp_" + Date.now(), ...disp });
+      saveDemo();
+      renderAll();
     }
-    if (balanceDue > 0) await updateDoc(doc(db, "distributors", dist.id), { currentBalance: increment(balanceDue) });
   } else {
     state.dispatches.unshift({ id: "disp_" + Date.now(), ...disp });
-    for (const item of items) {
-      const prod = state.products.find(p => p.id === item.productId);
-      prod.stockQty -= item.qty;
-    }
-    dist.currentBalance += balanceDue;
-    saveDemo(); renderAll();
+    saveDemo();
+    renderAll();
   }
   closeModal();
 };
@@ -2278,25 +2312,39 @@ window.submitReturn = async function(e) {
   const fd = new FormData(e.target);
   const dist = state.distributors.find(d => d.id === fd.get("distributorId"));
   const prod = state.products.find(p => p.id === fd.get("productId"));
-  const qty = Number(fd.get("qty"));
-  const creditValue = qty * prod.unitPrice;
+  if (!dist || !prod) {
+    alert("Please select both a distributor and a product.");
+    return;
+  }
+  const qty = Number(fd.get("qty") || 0);
+  const creditValue = qty * Number(prod.unitPrice || 0);
   const ret = {
     returnCode: "RET-" + Math.floor(1000 + Math.random() * 9000),
     distributorId: dist.id, distributorName: dist.name,
     productId: prod.id, productName: prod.name,
-    qty, creditValue, reason: fd.get("reason"),
+    qty, creditValue, reason: String(fd.get("reason") || "").trim(),
     dateStr: todayStr(),
     createdAt: isFirebaseConnected ? serverTimestamp() : Date.now()
   };
+
+  prod.stockQty = Number(prod.stockQty || 0) + qty;
+  dist.currentBalance = Math.max(0, Number(dist.currentBalance || 0) - creditValue);
+
   if (isFirebaseConnected) {
-    await addDoc(collection(db, "returns"), ret);
-    await updateDoc(doc(db, "products", prod.id), { stockQty: increment(qty) });
-    await updateDoc(doc(db, "distributors", dist.id), { currentBalance: increment(-creditValue) });
+    try {
+      await addDoc(collection(db, "returns"), ret);
+      await updateDoc(doc(db, "products", prod.id), { stockQty: increment(qty) });
+      await updateDoc(doc(db, "distributors", dist.id), { currentBalance: increment(-creditValue) });
+    } catch (err) {
+      console.error("Return Firebase error:", err);
+      state.returns.unshift({ id: "ret_" + Date.now(), ...ret });
+      saveDemo();
+      renderAll();
+    }
   } else {
     state.returns.unshift({ id: "ret_" + Date.now(), ...ret });
-    prod.stockQty += qty;
-    dist.currentBalance = Math.max(0, dist.currentBalance - creditValue);
-    saveDemo(); renderAll();
+    saveDemo();
+    renderAll();
   }
   closeModal();
 };
@@ -2305,7 +2353,11 @@ window.submitPayment = async function(e) {
   e.preventDefault();
   const fd = new FormData(e.target);
   const dist = state.distributors.find(d => d.id === fd.get("distributorId"));
-  const amount = Number(fd.get("amount"));
+  if (!dist) {
+    alert("Please select a distributor.");
+    return;
+  }
+  const amount = Number(fd.get("amount") || 0);
   const pay = {
     paymentCode: "PAY-" + Math.floor(1000 + Math.random() * 9000),
     partyType: "Distributor", partyId: dist.id, partyName: dist.name,
@@ -2318,31 +2370,36 @@ window.submitPayment = async function(e) {
     .filter(d => d.distributorId === dist.id && Number(d.balanceDue || 0) > 0)
     .sort((a, b) => (a.dateStr || "").localeCompare(b.dateStr || ""));
 
+  dist.currentBalance = Math.max(0, Number(dist.currentBalance || 0) - amount);
+  for (const d of openDispatches) {
+    if (remainingToApply <= 0) break;
+    const curDue = Number(d.balanceDue || 0);
+    const applyAmt = Math.min(curDue, remainingToApply);
+    d.paidAmount = Number(d.paidAmount || 0) + applyAmt;
+    d.balanceDue = Math.max(0, curDue - applyAmt);
+    remainingToApply -= applyAmt;
+  }
+
   if (isFirebaseConnected) {
-    await addDoc(collection(db, "payments"), pay);
-    await updateDoc(doc(db, "distributors", dist.id), { currentBalance: increment(-amount) });
-    for (const d of openDispatches) {
-      if (remainingToApply <= 0) break;
-      const curDue = Number(d.balanceDue || 0);
-      const applyAmt = Math.min(curDue, remainingToApply);
-      await updateDoc(doc(db, "dispatches", d.id), {
-        paidAmount: increment(applyAmt),
-        balanceDue: increment(-applyAmt)
-      });
-      remainingToApply -= applyAmt;
+    try {
+      await addDoc(collection(db, "payments"), pay);
+      await updateDoc(doc(db, "distributors", dist.id), { currentBalance: dist.currentBalance });
+      for (const d of openDispatches) {
+        await updateDoc(doc(db, "dispatches", d.id), {
+          paidAmount: d.paidAmount,
+          balanceDue: d.balanceDue
+        });
+      }
+    } catch (err) {
+      console.error("Payment Firebase error:", err);
+      state.payments.unshift({ id: "pay_" + Date.now(), ...pay });
+      saveDemo();
+      renderAll();
     }
   } else {
     state.payments.unshift({ id: "pay_" + Date.now(), ...pay });
-    dist.currentBalance = Math.max(0, dist.currentBalance - amount);
-    for (const d of openDispatches) {
-      if (remainingToApply <= 0) break;
-      const curDue = Number(d.balanceDue || 0);
-      const applyAmt = Math.min(curDue, remainingToApply);
-      d.paidAmount = Number(d.paidAmount || 0) + applyAmt;
-      d.balanceDue = Math.max(0, curDue - applyAmt);
-      remainingToApply -= applyAmt;
-    }
-    saveDemo(); renderAll();
+    saveDemo();
+    renderAll();
   }
   closeModal();
 };
@@ -2351,7 +2408,11 @@ window.submitSupplierPayment = async function(e) {
   e.preventDefault();
   const fd = new FormData(e.target);
   const sup = state.suppliers.find(s => s.id === fd.get("supplierId"));
-  const amount = Number(fd.get("amount"));
+  if (!sup) {
+    alert("Please select a supplier.");
+    return;
+  }
+  const amount = Number(fd.get("amount") || 0);
   const pay = {
     paymentCode: "SUP-PAY-" + Math.floor(1000 + Math.random() * 9000),
     partyType: "Supplier", partyId: sup.id, partyName: sup.name,
@@ -2359,13 +2420,22 @@ window.submitSupplierPayment = async function(e) {
     createdAt: isFirebaseConnected ? serverTimestamp() : Date.now()
   };
 
+  sup.balanceOwed = Math.max(0, Number(sup.balanceOwed || 0) - amount);
+
   if (isFirebaseConnected) {
-    await addDoc(collection(db, "payments"), pay);
-    await updateDoc(doc(db, "suppliers", sup.id), { balanceOwed: increment(-amount) });
+    try {
+      await addDoc(collection(db, "payments"), pay);
+      await updateDoc(doc(db, "suppliers", sup.id), { balanceOwed: sup.balanceOwed });
+    } catch (err) {
+      console.error("Supplier payment Firebase error:", err);
+      state.payments.unshift({ id: "pay_" + Date.now(), ...pay });
+      saveDemo();
+      renderAll();
+    }
   } else {
     state.payments.unshift({ id: "pay_" + Date.now(), ...pay });
-    sup.balanceOwed = Math.max(0, Number(sup.balanceOwed || 0) - amount);
-    saveDemo(); renderAll();
+    saveDemo();
+    renderAll();
   }
   closeModal();
 };
@@ -2378,12 +2448,20 @@ window.submitFollowUp = async function(e, distributorId) {
   const dist = state.distributors.find(d => d.id === distributorId);
   if (!dist) return;
 
+  dist.followUpDate = followUpDate;
+  dist.followUpNote = followUpNote;
+
   if (isFirebaseConnected) {
-    await updateDoc(doc(db, "distributors", distributorId), { followUpDate, followUpNote });
+    try {
+      await updateDoc(doc(db, "distributors", distributorId), { followUpDate, followUpNote });
+    } catch (err) {
+      console.error("Follow-up Firebase error:", err);
+      saveDemo();
+      renderAll();
+    }
   } else {
-    dist.followUpDate = followUpDate;
-    dist.followUpNote = followUpNote;
-    saveDemo(); renderAll();
+    saveDemo();
+    renderAll();
   }
   closeModal();
 };

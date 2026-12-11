@@ -1,122 +1,165 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#242528">
-  <title>HY Distributor Manager</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Ethiopic:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="style.css">
-</head>
-<body>
-  <!-- Full-screen sign-in experience -->
-  <section id="loginOverlay" class="login-screen hidden" aria-label="Sign in">
-    <div class="login-shell">
-      <div class="login-brand-panel">
-        <div class="login-brand-art" aria-hidden="true"></div>
-        <div class="login-brand-content">
-          <img class="login-logo" src="hy-logo.png" alt="HY logo">
-          <h1>HY Distributor Manager</h1>
-          <p class="login-tagline">Manage Your Distribution Business Efficiently</p>
-          <div class="login-benefits">
-            <div><span class="benefit-icon">▥</span><span><b>Track Sales</b><small>&amp; Performance</small></span></div>
-            <div><span class="benefit-icon">⬡</span><span><b>Manage Stock</b><small>&amp; Dispatch</small></span></div>
-            <div><span class="benefit-icon">♟</span><span><b>Grow Your Business</b></span></div>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>HY Distributor Manager</title>
+    <link rel="icon" type="image/png" href="hy-logo.png" />
+    <link rel="apple-touch-icon" href="hy-logo.png" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body class="bg-[#F4F5F7] text-[#292B30] antialiased selection:bg-yellow-300 selection:text-slate-900">
+    <!-- Optional Login Screen -->
+    <div id="loginOverlay" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="bg-white border border-slate-200 rounded-2xl max-w-md w-full p-6 shadow-2xl">
+        <div class="flex items-center gap-3 mb-5">
+          <img src="hy-logo.png" alt="HY Logo" class="w-12 h-12 rounded-xl object-cover border border-yellow-400" />
+          <div>
+            <h2 class="text-lg font-extrabold text-slate-900 brand-title-text">HY Distribution Enterprise</h2>
+            <p class="text-xs text-slate-500">Sign in to access distribution workspace</p>
           </div>
-          <div class="login-copyright">© 2026 HY Distributor Manager. All rights reserved.</div>
         </div>
-      </div>
-      <div class="login-form-panel">
-        <div class="login-form-inner">
-          <div class="login-mobile-brand">
-            <img src="hy-logo.png" alt="HY logo">
-            <strong>HY Distributor Manager</strong>
+        <form onsubmit="handleLogin(event)" class="space-y-3">
+          <div>
+            <label class="text-xs font-semibold text-slate-600 block mb-1">Email</label>
+            <input type="email" name="email" required placeholder="admin@hydistribution.com" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
           </div>
-          <p class="eyebrow">WELCOME BACK</p>
-          <h2>Sign in to your account</h2>
-          <p class="login-subtitle">Enter your credentials to continue.</p>
-          <form onsubmit="handleLogin(event)" class="login-form">
-            <label for="loginEmail">Email Address</label>
-            <div class="login-input-wrap"><span>✉</span><input id="loginEmail" required type="email" name="email" placeholder="name@company.com" autocomplete="username"></div>
-            <label for="loginPassword">Password</label>
-            <div class="login-input-wrap"><span>▣</span><input id="loginPassword" required type="password" name="password" placeholder="Enter your password" autocomplete="current-password"></div>
-            <label for="loginRole">Access Role</label>
-            <select id="loginRole" name="role"><option value="Admin">Admin (Full Access)</option><option value="Sales">Sales / Storekeeper</option></select>
-            <div class="login-options"><label class="remember-option"><input type="checkbox" name="remember"> <span>Remember Me</span></label><span class="secure-note">Secure access</span></div>
-            <button type="submit" class="login-submit"><span>→</span> Login</button>
-          </form>
-          <div class="login-divider"><span>HY DISTRIBUTION SYSTEM</span></div>
-          <p class="login-footnote">Authorized personnel only. Your business data stays protected.</p>
-        </div>
+          <div>
+            <label class="text-xs font-semibold text-slate-600 block mb-1">Password</label>
+            <input type="password" name="password" required placeholder="••••••••" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm" />
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-slate-600 block mb-1">Role</label>
+            <select name="role" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm bg-white">
+              <option value="Admin">Admin</option>
+              <option value="Sales">Sales / Storekeeper</option>
+            </select>
+          </div>
+          <button type="submit" class="gold-btn w-full py-2.5 rounded-lg text-sm mt-2">Sign In</button>
+        </form>
       </div>
     </div>
-  </section>
 
-  <div class="app-layout">
-    <aside class="app-sidebar">
-      <div class="sidebar-brand">
-        <img src="hy-logo.png" alt="HY" class="sidebar-logo">
-        <div><strong>HY Distributor</strong><span>MANAGER</span></div>
-      </div>
-      <div class="sidebar-section-label">WORKSPACE</div>
-      <nav class="sidebar-nav">
-        <button onclick="switchTab('dashboard')" data-tab="dashboard" class="nav-item active"><span class="nav-icon">▦</span><span data-i18n="dashboard">Dashboard</span></button>
-        <button onclick="switchTab('suppliers')" data-tab="suppliers" class="nav-item"><span class="nav-icon">▤</span><span data-i18n="suppliers">Suppliers &amp; Stock-In</span></button>
-        <button onclick="switchTab('products')" data-tab="products" class="nav-item"><span class="nav-icon">⬡</span><span data-i18n="products">Warehouse Stock</span></button>
-        <button onclick="switchTab('distributors')" data-tab="distributors" class="nav-item"><span class="nav-icon">♟</span><span data-i18n="distributors">Distributors</span></button>
-        <button onclick="switchTab('dispatch')" data-tab="dispatch" class="nav-item"><span class="nav-icon">⇢</span><span data-i18n="dispatch">Stock &amp; Dispatch</span></button>
-        <button onclick="switchTab('returns')" data-tab="returns" class="nav-item"><span class="nav-icon">↶</span><span data-i18n="returns">Sales Returns</span></button>
-        <button onclick="switchTab('credit')" data-tab="credit" class="nav-item"><span class="nav-icon">▣</span><span data-i18n="credit">Credit &amp; Receivables</span></button>
-        <button onclick="switchTab('payments')" data-tab="payments" class="nav-item"><span class="nav-icon">▤</span><span data-i18n="payments">Payments &amp; Collections</span></button>
-        <button onclick="switchTab('reports')" data-tab="reports" class="nav-item"><span class="nav-icon">▥</span><span data-i18n="reports">Reports &amp; Analytics</span></button>
-        <button id="desktopSettingsNav" onclick="switchTab('settings')" data-tab="settings" class="nav-item"><span class="nav-icon">⚙</span><span data-i18n="settings">Settings</span></button>
-      </nav>
-      <div class="sidebar-bottom">
-        <div class="sidebar-role"><span>Signed in as</span><b id="sidebarRoleBadge">Admin</b></div>
-        <span id="firebaseBadge" class="connection-badge">● Demo Mode</span>
-        <button onclick="handleLogout()" class="sidebar-logout" data-i18n="logout">Sign Out</button>
-      </div>
-    </aside>
+    <div class="min-h-screen flex">
+      <!-- Sidebar -->
+      <aside id="sidebar" class="w-64 bg-[#1E2025] text-slate-200 flex flex-col justify-between shrink-0 fixed md:sticky top-0 h-screen z-40 transition-transform -translate-x-full md:translate-x-0">
+        <div>
+          <div class="p-4 border-b border-white/10 flex items-center gap-3">
+            <div id="brandLogoBox" class="w-11 h-11 rounded-[10px] overflow-hidden bg-slate-800 border border-yellow-400/50 shrink-0">
+              <img src="hy-logo.png" alt="HY Logo" class="w-full h-full object-cover" />
+            </div>
+            <div class="min-w-0">
+              <p class="text-sm font-extrabold text-white truncate brand-title-text">HY Distribution Enterprise</p>
+              <p class="text-[10px] tracking-wider uppercase text-yellow-400 font-semibold" data-i18n="appSubtitle">DISTRIBUTION SYSTEM</p>
+            </div>
+          </div>
 
-    <div class="workspace">
-      <header class="topbar">
-        <div class="topbar-left">
-          <button class="mobile-menu-toggle" type="button" onclick="document.body.classList.toggle('sidebar-open')" aria-label="Toggle menu">☰</button>
-          <div class="breadcrumb"><span>HY Workspace</span><b>/</b><strong id="pageContext">Dashboard</strong></div>
+          <nav class="p-3 space-y-1 text-xs font-medium overflow-y-auto max-h-[calc(100vh-195px)]">
+            <button data-tab="dashboard" onclick="switchTab('dashboard')" class="nav-item w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left hover:bg-white/5">
+              <span>▦</span><span data-i18n="dashboard">Dashboard</span>
+            </button>
+            <button data-tab="suppliers" onclick="switchTab('suppliers')" class="nav-item w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left hover:bg-white/5">
+              <span>▤</span><span data-i18n="suppliers">Suppliers & Stock-In</span>
+            </button>
+            <button data-tab="products" onclick="switchTab('products')" class="nav-item w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left hover:bg-white/5">
+              <span>⬡</span><span data-i18n="products">Warehouse Stock</span>
+            </button>
+            <button data-tab="distributors" onclick="switchTab('distributors')" class="nav-item w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left hover:bg-white/5">
+              <span>♟</span><span data-i18n="distributors">Distributors</span>
+            </button>
+            <button data-tab="dispatch" onclick="switchTab('dispatch')" class="nav-item w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left hover:bg-white/5">
+              <span>➔</span><span data-i18n="dispatch">Stock & Dispatch</span>
+            </button>
+            <button data-tab="returns" onclick="switchTab('returns')" class="nav-item w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left hover:bg-white/5">
+              <span>↺</span><span data-i18n="returns">Sales Returns</span>
+            </button>
+            <button data-tab="credit" onclick="switchTab('credit')" class="nav-item w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left hover:bg-white/5">
+              <span>▣</span><span data-i18n="credit">Credit & Receivables</span>
+            </button>
+            <button data-tab="payments" onclick="switchTab('payments')" class="nav-item w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left hover:bg-white/5">
+              <span>▥</span><span data-i18n="payments">Payments & Collections</span>
+            </button>
+            <button data-tab="reports" onclick="switchTab('reports')" class="nav-item w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left hover:bg-white/5">
+              <span>▤</span><span data-i18n="reports">Reports & Analytics</span>
+            </button>
+            <button data-tab="settings" onclick="switchTab('settings')" class="nav-item w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left hover:bg-white/5">
+              <span>⚙</span><span data-i18n="settings">Settings</span>
+            </button>
+          </nav>
         </div>
-        <div class="topbar-actions">
-          <div class="top-search"><span>⌕</span><input id="globalSearch" type="search" placeholder="Search here..." aria-label="Search"></div>
-          <div class="alert-wrap">
-            <button onclick="toggleAlertPopover()" class="alert-button" aria-label="System alerts">♧<span id="lowStockBadge" class="alert-count hidden">0</span></button>
-            <div id="alertPopover" class="hidden alert-popover"><p data-i18n="lowStockAlerts">System Alerts</p><div id="alertPopoverList"></div></div>
+
+        <div class="p-3 border-t border-white/10 space-y-2.5">
+          <div class="flex items-center justify-between text-xs px-1">
+            <span class="text-slate-400" data-i18n="activeRoleLabel">Role:</span>
+            <span id="sidebarRoleBadge" class="font-bold text-amber-700 bg-yellow-100 px-2 py-0.5 rounded">Admin</span>
           </div>
-          <div class="language-switch">
-            <button id="btn-en" onclick="setLanguage('en')" class="selected">EN</button>
-            <button id="btn-am" onclick="setLanguage('am')">አማ</button>
-          </div>
-          <div class="user-menu"><div class="user-avatar">HY</div><div class="user-meta"><strong>Administrator</strong><small>HY Workspace</small></div><button type="button" onclick="handleLogout()" aria-label="Account menu">⌄</button></div>
-          <button onclick="openModal('dispatch')" class="gold-btn top-dispatch" data-i18n="newDispatch">+ Multi-Item Dispatch</button>
+          <span id="firebaseBadge" class="hidden">● Live</span>
+          <button onclick="handleLogout()" class="w-full py-1.5 rounded-lg border border-white/15 text-xs text-slate-300 hover:bg-white/5" data-i18n="logout">Sign Out</button>
         </div>
-      </header>
-      <main id="mainView" class="main-view"></main>
-      <footer class="workspace-footer"><span>© 2026 HY Distributor Manager</span><span>Smart Management · Greater Growth</span></footer>
+      </aside>
+
+      <!-- Mobile Backdrop -->
+      <div id="sidebarBackdrop" onclick="document.body.classList.remove('sidebar-open')" class="fixed inset-0 bg-black/50 z-30 hidden"></div>
+
+      <!-- Main Column -->
+      <div class="flex-1 min-w-0 flex flex-col pb-16 md:pb-6">
+        <header class="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-200 px-4 py-3 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <button onclick="document.body.classList.toggle('sidebar-open')" class="md:hidden w-9 h-9 rounded-lg border border-slate-200 flex items-center justify-center text-slate-700 font-bold">☰</button>
+            <div id="mobileLogoBox" class="w-8 h-8 rounded-lg overflow-hidden border border-yellow-400/60 md:hidden shrink-0">
+              <img src="hy-logo.png" alt="HY" class="w-full h-full object-cover" />
+            </div>
+            <span id="pageContext" class="text-sm font-extrabold text-slate-900 truncate">Dashboard</span>
+          </div>
+
+          <div class="flex items-center gap-2 shrink-0">
+            <div class="language-switch flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200">
+              <button id="btn-en" onclick="setLanguage('en')" class="px-2.5 py-1 rounded-md text-xs font-bold bg-yellow-400 text-slate-900 selected">EN</button>
+              <button id="btn-am" onclick="setLanguage('am')" class="px-2.5 py-1 rounded-md text-xs font-medium text-slate-600">አማ</button>
+            </div>
+
+            <div class="relative">
+              <button onclick="toggleAlertPopover()" class="w-9 h-9 rounded-lg border border-slate-200 bg-white flex items-center justify-center text-slate-700 hover:bg-slate-50 relative" title="Alerts">
+                <span>🔔</span>
+                <span id="lowStockBadge" class="hidden absolute -top-1 -right-1 bg-rose-600 text-white text-[10px] font-bold px-1.5 rounded-full">0</span>
+              </button>
+              <div id="alertPopover" class="hidden absolute right-0 mt-2 w-72 bg-white border border-slate-200 rounded-xl shadow-xl p-3 z-40">
+                <p class="text-xs font-extrabold text-slate-800 border-b border-slate-100 pb-1.5" data-i18n="lowStockAlerts">System Alerts</p>
+                <div id="alertPopoverList" class="max-h-60 overflow-y-auto mt-1"></div>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <main id="mainView" class="p-4 sm:p-6 max-w-7xl w-full mx-auto flex-1"></main>
+      </div>
     </div>
-  </div>
 
-  <nav class="mobile-bottom-nav">
-    <button onclick="switchTab('dashboard')" data-tab="dashboard" class="mobile-nav-item active"><span>▦</span><small>Home</small></button>
-    <button onclick="switchTab('dispatch')" data-tab="dispatch" class="mobile-nav-item"><span>⇢</span><small>Dispatch</small></button>
-    <button onclick="switchTab('products')" data-tab="products" class="mobile-nav-item"><span>⬡</span><small>Stock</small></button>
-    <button onclick="switchTab('credit')" data-tab="credit" class="mobile-nav-item"><span>▣</span><small>Credit</small></button>
-    <button onclick="switchTab('reports')" data-tab="reports" class="mobile-nav-item"><span>▥</span><small>More</small></button>
-  </nav>
+    <!-- Bottom Navigation for Mobile -->
+    <nav class="md:hidden fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 z-20 grid grid-cols-5 py-1.5 text-[10px] font-semibold">
+      <button data-tab="dashboard" onclick="switchTab('dashboard')" class="mobile-nav-item flex flex-col items-center gap-0.5 text-slate-600">
+        <span>▦</span><span>Home</span>
+      </button>
+      <button data-tab="dispatch" onclick="switchTab('dispatch')" class="mobile-nav-item flex flex-col items-center gap-0.5 text-slate-600">
+        <span>➔</span><span>Dispatch</span>
+      </button>
+      <button data-tab="products" onclick="switchTab('products')" class="mobile-nav-item flex flex-col items-center gap-0.5 text-slate-600">
+        <span>⬡</span><span>Stock</span>
+      </button>
+      <button data-tab="credit" onclick="switchTab('credit')" class="mobile-nav-item flex flex-col items-center gap-0.5 text-slate-600">
+        <span>▣</span><span>Credit</span>
+      </button>
+      <button data-tab="reports" onclick="switchTab('reports')" class="mobile-nav-item flex flex-col items-center gap-0.5 text-slate-600">
+        <span>▤</span><span>Reports</span>
+      </button>
+    </nav>
 
-  <div id="modalOverlay" class="hidden modal-overlay">
-    <div id="modalContent" class="modal-content"></div>
-  </div>
-  <script type="module" src="app.js"></script>
-</body>
+    <!-- Modal Overlay -->
+    <div id="modalOverlay" onclick="if(event.target===this)closeModal()" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-[2px] flex items-center justify-center p-4">
+      <div id="modalContent" class="bg-white border border-slate-200 rounded-2xl max-w-xl w-full p-5 sm:p-6 shadow-2xl max-h-[90vh] overflow-y-auto"></div>
+    </div>
+
+    <script type="module" src="app.js"></script>
+  </body>
 </html>
