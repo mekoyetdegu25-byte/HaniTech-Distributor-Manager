@@ -1,92 +1,1070 @@
+
 <!doctype html>
 <html lang="am">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#252629"><title>HaniTech Distributor Manager</title>
-<style>
-:root{--gold:#D4AF37;--pencil:#55565A;--dark:#252629;--bg:#F5F5F2;--white:#fff;--muted:#858585;--line:#e8e6df}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:Arial,"Noto Sans Ethiopic",sans-serif;color:var(--dark);min-height:100vh}
-header{height:66px;background:var(--dark);display:flex;align-items:center;padding:0 18px;gap:11px;color:white}
-.logo{width:38px;height:38px;border:2px solid var(--gold);border-radius:11px;display:grid;place-items:center;color:var(--gold);font-weight:800;font-size:20px}
-.brand{font-weight:800}.brand small{display:block;color:#c9c9c9;font-size:10px;letter-spacing:1.4px;margin-top:2px}
-main{max-width:680px;margin:auto;padding:28px 16px 50px}.eyebrow{color:#92751c;font-size:11px;font-weight:700;letter-spacing:1.3px}
-h1{font-size:24px;margin:8px 0}.sub{font-size:14px;color:var(--pencil);line-height:1.6;margin:0 0 20px}
-.panel{background:#fff;border:1px solid var(--line);border-radius:17px;padding:20px;box-shadow:0 8px 24px #25262908}
-label{display:block;font-size:12px;font-weight:700;margin:13px 0 6px}input,select{width:100%;padding:13px;border:1px solid #dedbd1;border-radius:10px;background:white;font-size:14px;color:var(--dark);outline:none}
-input:focus,select:focus{border-color:var(--gold);box-shadow:0 0 0 3px #d4af3722}
-button{cursor:pointer;font-weight:700;font-size:14px;border-radius:11px;padding:13px 15px}
-.primary{width:100%;border:0;background:var(--gold);color:#252629;margin-top:16px}.secondary{background:#fff;border:1px solid #d8d5ca;color:var(--pencil);width:100%;margin-top:9px}
-.linkbtn{background:none;border:0;color:#8c6d13;padding:8px 0;margin-top:10px}
-.msg{font-size:12px;line-height:1.5;margin-top:12px;color:var(--pencil);min-height:18px;overflow-wrap:anywhere}
-.hidden{display:none!important}.toprow{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:15px}.toprow h2{font-size:16px;margin:0}.count{font-size:11px;background:#f2f0e9;border-radius:20px;padding:6px 9px;color:var(--pencil)}
-#companies{display:grid;gap:10px}.company{display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:12px;padding:13px;background:#fff;text-align:left;width:100%;color:var(--dark)}
-.company:active{border-color:var(--gold)}.cicon{width:42px;height:42px;background:#f7f0d9;color:#8c6d13;border-radius:11px;display:grid;place-items:center;font-weight:800}.cinfo{flex:1}.cname{font-size:14px;font-weight:700}.crole{font-size:11px;color:var(--muted);margin-top:5px}
-.empty{border:1px dashed #d8d3c5;border-radius:12px;padding:22px;text-align:center;color:var(--pencil);font-size:13px;line-height:1.6}
-.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:18px}.tile{background:#fff;border:1px solid var(--line);border-radius:13px;padding:16px 12px;min-height:88px}.tile b{display:block;font-size:14px;margin-bottom:7px}.tile span{font-size:11px;color:var(--muted)}
-.small{font-size:11px;color:var(--muted);line-height:1.6;margin-top:14px}.rowbtn{display:flex;gap:9px}.rowbtn button{flex:1}.danger{background:white;border:1px solid #e5caca;color:#9c4141}
-@media(min-width:560px){main{padding-top:42px}.panel{padding:24px}}
-</style></head>
-<body>
-<header><div class="logo">H</div><div class="brand">HaniTech<small>DISTRIBUTOR MANAGER</small></div></header>
-<main>
-<section id="authView">
-<div class="eyebrow">WELCOME BACK</div><h1 id="authTitle">ወደ መለያዎ ይግቡ</h1><p class="sub">የንግድ ስራዎን በአንድ ቦታ ያስተዳድሩ።</p>
-<div class="panel">
-<label for="email">Email</label><input id="email" type="email" autocomplete="email" placeholder="name@example.com">
-<label for="password">Password</label><input id="password" type="password" autocomplete="current-password" placeholder="Password">
-<button class="primary" id="authSubmit">Login</button>
-<button class="linkbtn" id="toggleAuth">አዲስ መለያ ይፍጠሩ / Create account</button>
-<div class="msg" id="authMsg" role="status"></div>
-</div></section>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#252629">
+<title>HaniTech Distributor Manager</title>
 
-<section id="companyView" class="hidden">
-<div class="eyebrow">WORKSPACE</div><h1>ወደ ድርጅትዎ ይግቡ</h1><p class="sub">ከታች ካሉት ድርጅቶች አንዱን ይምረጡ።</p>
-<div class="panel"><div class="toprow"><h2>የእኔ ድርጅቶች</h2><span class="count" id="companyCount">0 Companies</span></div>
-<div id="companies"><div class="empty">በመጫን ላይ...</div></div>
-<button class="primary" id="showCreate">＋ አዲስ ድርጅት ጨምር</button>
-<button class="secondary" id="logoutCompany">Logout</button><div class="msg" id="companyMsg"></div></div>
+<style>
+:root{
+--gold:#D4AF37;
+--pencil:#55565A;
+--dark:#252629;
+--bg:#F5F5F2;
+--white:#fff;
+--muted:#858585;
+--line:#e8e6df;
+--green:#21865a;
+--red:#b64a4a;
+}
+*{box-sizing:border-box}
+body{
+margin:0;background:var(--bg);
+font-family:Arial,"Noto Sans Ethiopic",sans-serif;
+color:var(--dark);min-height:100vh
+}
+header{
+height:66px;background:var(--dark);
+display:flex;align-items:center;padding:0 18px;
+gap:11px;color:white;
+}
+.logo{
+width:38px;height:38px;border:2px solid var(--gold);
+border-radius:11px;display:grid;place-items:center;
+color:var(--gold);font-weight:800;font-size:20px
+}
+.brand{font-weight:800}
+.brand small{
+display:block;color:#c9c9c9;font-size:10px;
+letter-spacing:1.4px;margin-top:2px
+}
+main{max-width:760px;margin:auto;padding:28px 16px 50px}
+.eyebrow{
+color:#92751c;font-size:11px;font-weight:700;
+letter-spacing:1.3px
+}
+h1{font-size:24px;margin:8px 0}
+.sub{
+font-size:14px;color:var(--pencil);
+line-height:1.6;margin:0 0 20px
+}
+.panel{
+background:#fff;border:1px solid var(--line);
+border-radius:17px;padding:20px;
+box-shadow:0 8px 24px #25262908
+}
+label{
+display:block;font-size:12px;font-weight:700;
+margin:13px 0 6px
+}
+input,select{
+width:100%;padding:13px;
+border:1px solid #dedbd1;border-radius:10px;
+background:white;font-size:14px;color:var(--dark);
+outline:none
+}
+input:focus,select:focus{
+border-color:var(--gold);
+box-shadow:0 0 0 3px #d4af3722
+}
+button{
+cursor:pointer;font-weight:700;font-size:13px;
+border-radius:11px;padding:12px 14px
+}
+button:disabled{opacity:.5;cursor:not-allowed}
+.primary{
+width:100%;border:0;background:var(--gold);
+color:#252629;margin-top:16px
+}
+.secondary{
+background:#fff;border:1px solid #d8d5ca;
+color:var(--pencil);width:100%;margin-top:9px
+}
+.linkbtn{
+background:none;border:0;color:#8c6d13;
+padding:8px 0;margin-top:10px
+}
+.msg{
+font-size:12px;line-height:1.6;margin-top:12px;
+color:var(--pencil);min-height:18px;overflow-wrap:anywhere
+}
+.hidden{display:none!important}
+.toprow{
+display:flex;justify-content:space-between;
+align-items:center;gap:10px;margin-bottom:15px
+}
+.toprow h2{font-size:16px;margin:0}
+.count{
+font-size:11px;background:#f2f0e9;
+border-radius:20px;padding:6px 9px;color:var(--pencil)
+}
+#companies,#adminCompanies,#adminPayments{
+display:grid;gap:10px
+}
+.company{
+display:flex;align-items:center;gap:12px;
+border:1px solid var(--line);border-radius:12px;
+padding:13px;background:#fff;text-align:left;
+width:100%;color:var(--dark)
+}
+.cicon{
+width:42px;height:42px;background:#f7f0d9;
+color:#8c6d13;border-radius:11px;
+display:grid;place-items:center;font-weight:800
+}
+.cinfo{flex:1;min-width:0}
+.cname{font-size:14px;font-weight:700}
+.crole{font-size:11px;color:var(--muted);margin-top:5px}
+.status{
+display:inline-block;padding:5px 9px;
+border-radius:20px;font-size:10px;font-weight:700;
+background:#f2f0e9;color:#777
+}
+.pending{background:#fff2d4;color:#946c12}
+.active{background:#e2f5e9;color:#21865a}
+.rejected{background:#fbe6e6;color:#ad4141}
+.empty{
+border:1px dashed #d8d3c5;border-radius:12px;
+padding:22px;text-align:center;color:var(--pencil);
+font-size:13px;line-height:1.6
+}
+.grid{
+display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+gap:10px;margin-top:18px
+}
+.tile{
+background:#fff;border:1px solid var(--line);
+border-radius:13px;padding:16px 12px;min-height:88px
+}
+.tile b{display:block;font-size:14px;margin-bottom:7px}
+.tile span{font-size:11px;color:var(--muted)}
+.small{
+font-size:11px;color:var(--muted);
+line-height:1.6;margin-top:14px
+}
+.rowbtn{display:flex;gap:9px;margin-top:12px}
+.rowbtn button{flex:1}
+.danger{
+background:white;border:1px solid #e5caca;color:#9c4141
+}
+.success{
+background:var(--green);border:0;color:white
+}
+.actionCard{
+border:1px solid var(--line);border-radius:13px;
+padding:14px;background:white
+}
+.actionCard h3{font-size:14px;margin:0 0 7px}
+.actionCard p{
+font-size:12px;color:var(--pencil);
+line-height:1.6;margin:5px 0
+}
+.actions{display:flex;gap:8px;margin-top:12px}
+.actions button{flex:1}
+.sectionTitle{font-size:16px;margin:23px 0 12px}
+.stats{
+display:grid;grid-template-columns:repeat(2,1fr);
+gap:10px;margin:16px 0
+}
+.stat{
+background:white;border:1px solid var(--line);
+padding:15px;border-radius:12px
+}
+.stat strong{display:block;font-size:23px;margin-top:7px}
+.stat span{font-size:11px;color:var(--muted)}
+@media(min-width:560px){
+main{padding-top:42px}
+.panel{padding:24px}
+}
+</style>
+</head>
+
+<body>
+<header>
+<div class="logo">H</div>
+<div class="brand">
+HaniTech
+<small>DISTRIBUTOR MANAGER</small>
+</div>
+</header>
+
+<main>
+
+<!-- LOGIN -->
+<section id="authView">
+<div class="eyebrow">WELCOME BACK</div>
+<h1 id="authTitle">ወደ መለያዎ ይግቡ</h1>
+<p class="sub">የንግድ ስራዎን በአንድ ቦታ ያስተዳድሩ።</p>
+
+<div class="panel">
+<label>Email</label>
+<input id="email" type="email" autocomplete="email"
+placeholder="name@example.com">
+
+<label>Password</label>
+<input id="password" type="password"
+autocomplete="current-password" placeholder="Password">
+
+<button class="primary" id="authSubmit">Login</button>
+<button class="linkbtn" id="toggleAuth">
+አዲስ መለያ ይፍጠሩ / Create account
+</button>
+<div class="msg" id="authMsg"></div>
+</div>
 </section>
 
-<section id="createView" class="hidden">
-<div class="eyebrow">NEW WORKSPACE</div><h1>አዲስ ድርጅት ይፍጠሩ</h1><p class="sub">የድርጅትዎን መረጃ ያስገቡ።</p>
-<div class="panel">
-<label for="companyName">የድርጅት ስም *</label><input id="companyName" maxlength="80" placeholder="ለምሳሌ HaniTech Trading">
-<label for="businessType">የንግድ አይነት</label><select id="businessType"><option value="Distribution">Distribution</option><option value="Wholesale">Wholesale</option><option value="Retail">Retail</option><option value="Other">Other</option></select>
-<label for="phone">ስልክ ቁጥር</label><input id="phone" type="tel" maxlength="25" placeholder="+251...">
-<label for="address">አድራሻ</label><input id="address" maxlength="160" placeholder="ከተማ / አካባቢ">
-<button class="primary" id="createCompany">Create Company</button><button class="secondary" id="cancelCreate">ተመለስ</button><div class="msg" id="createMsg"></div>
-</div></section>
+<!-- COMPANY SELECTION -->
+<section id="companyView" class="hidden">
+<div class="eyebrow">WORKSPACE</div>
+<h1>ወደ ድርጅትዎ ይግቡ</h1>
+<p class="sub">የድርጅትዎን ይምረጡ።</p>
 
+<div class="panel">
+<div class="toprow">
+<h2>የእኔ ድርጅቶች</h2>
+<span class="count" id="companyCount">0 Companies</span>
+</div>
+
+<div id="companies"></div>
+
+<button class="primary" id="showCreate">
+＋ አዲስ ድርጅት ጨምር
+</button>
+<button class="secondary" id="logoutCompany">Logout</button>
+<div class="msg" id="companyMsg"></div>
+</div>
+</section>
+
+<!-- CREATE COMPANY -->
+<section id="createView" class="hidden">
+<div class="eyebrow">NEW WORKSPACE</div>
+<h1>አዲስ ድርጅት ይመዝግቡ</h1>
+<p class="sub">የድርጅትዎን መረጃ ያስገቡ።</p>
+
+<div class="panel">
+<label>የድርጅት ስም *</label>
+<input id="companyName" maxlength="80"
+placeholder="HaniTech Trading">
+
+<label>የንግድ አይነት</label>
+<select id="businessType">
+<option value="Distribution">Distribution</option>
+<option value="Wholesale">Wholesale</option>
+<option value="Retail">Retail</option>
+<option value="Other">Other</option>
+</select>
+
+<label>ስልክ ቁጥር</label>
+<input id="phone" type="tel" maxlength="25"
+placeholder="+251...">
+
+<label>አድራሻ</label>
+<input id="address" maxlength="160"
+placeholder="ከተማ / አካባቢ">
+
+<button class="primary" id="createCompany">Submit Application</button>
+<button class="secondary" id="cancelCreate">ተመለስ</button>
+<div class="msg" id="createMsg"></div>
+</div>
+</section>
+
+<!-- PAYMENT SUBMISSION -->
+<section id="paymentView" class="hidden">
+<div class="eyebrow">PAYMENT</div>
+<h1>የክፍያ ማመልከቻ</h1>
+<p class="sub">የክፍያዎን መረጃ ያስገቡ።</p>
+
+<div class="panel">
+<p id="paymentCompanyName"></p>
+
+<label>የክፍያ ዘዴ</label>
+<select id="paymentMethod">
+<option value="Telebirr">Telebirr</option>
+<option value="Bank Transfer">Bank Transfer</option>
+</select>
+
+<label>የተከፈለው መጠን</label>
+<input id="paymentAmount" type="number" min="1"
+placeholder="Amount">
+
+<label>የግብይት ቁጥር / Reference</label>
+<input id="paymentReference" maxlength="100"
+placeholder="Transaction reference">
+
+<button class="primary" id="submitPayment">Submit Payment</button>
+<button class="secondary" id="cancelPayment">ተመለስ</button>
+<div class="msg" id="paymentMsg"></div>
+</div>
+</section>
+
+<!-- BUSINESS DASHBOARD -->
 <section id="dashboardView" class="hidden">
-<div class="eyebrow">DASHBOARD</div><h1 id="dashboardCompany">Company</h1><p class="sub">ወደ HaniTech Distributor Manager እንኳን በደህና መጡ።</p>
-<div class="panel"><div class="toprow"><h2>ዋና ምናሌ</h2><span class="count">Overview</span></div>
+<div class="eyebrow">DASHBOARD</div>
+<h1 id="dashboardCompany">Company</h1>
+<p class="sub">ወደ HaniTech Distributor Manager እንኳን በደህና መጡ።</p>
+
+<div class="panel">
+<div class="toprow">
+<h2>ዋና ምናሌ</h2>
+<span class="count">Overview</span>
+</div>
+
 <div class="grid">
-<div class="tile"><b>📦 Products</b><span>የእቃ አስተዳደር</span></div><div class="tile"><b>👥 Customers</b><span>የደንበኞች መረጃ</span></div>
-<div class="tile"><b>🧾 Sales Orders</b><span>የሽያጭ ትዕዛዞች</span></div><div class="tile"><b>🚚 Deliveries</b><span>ማድረስ</span></div>
-<div class="tile"><b>💳 Payments</b><span>ክፍያዎች</span></div><div class="tile"><b>📒 Credits</b><span>ዱቤ / ዕዳ</span></div>
-<div class="tile"><b>🏭 Suppliers</b><span>አቅራቢዎች</span></div><div class="tile"><b>📊 Reports</b><span>ሪፖርቶች</span></div>
-</div><p class="small">ይህ የDashboard መሠረታዊ ገጽ ነው፤ የእያንዳንዱን ሞጁል ተግባር በቀጣይ እንገነባለን።</p>
-<div class="rowbtn"><button class="secondary" id="switchCompany">Change Company</button><button class="secondary danger" id="logoutDash">Logout</button></div>
-</div></section>
+<div class="tile"><b>📦 Products</b><span>የእቃ አስተዳደር</span></div>
+<div class="tile"><b>👥 Customers</b><span>የደንበኞች መረጃ</span></div>
+<div class="tile"><b>🧾 Sales Orders</b><span>የሽያጭ ትዕዛዞች</span></div>
+<div class="tile"><b>🚚 Deliveries</b><span>ማድረስ</span></div>
+<div class="tile"><b>💳 Payments</b><span>ክፍያዎች</span></div>
+<div class="tile"><b>📒 Credits</b><span>ዱቤ / ዕዳ</span></div>
+<div class="tile"><b>🏭 Suppliers</b><span>አቅራቢዎች</span></div>
+<div class="tile"><b>📊 Reports</b><span>ሪፖርቶች</span></div>
+</div>
+
+<p class="small">
+ይህ የDashboard መሠረታዊ ገጽ ነው።
+የእያንዳንዱን ሞጁል ተግባር በቀጣይ እንገነባለን።
+</p>
+
+<div class="rowbtn">
+<button class="secondary" id="switchCompany">Change Company</button>
+<button class="secondary danger" id="logoutDash">Logout</button>
+</div>
+</div>
+</section>
+
+<!-- SUPER ADMIN -->
+<section id="adminView" class="hidden">
+<div class="eyebrow">SUPER ADMINISTRATION</div>
+<h1>Super Admin Dashboard</h1>
+<p class="sub">የHaniTech ድርጅቶችንና ክፍያዎችን ያስተዳድሩ።</p>
+
+<div class="stats">
+<div class="stat">
+<span>Companies</span>
+<strong id="totalCompanies">0</strong>
+</div>
+<div class="stat">
+<span>Pending Companies</span>
+<strong id="pendingCompanies">0</strong>
+</div>
+<div class="stat">
+<span>Payments</span>
+<strong id="totalPayments">0</strong>
+</div>
+<div class="stat">
+<span>Pending Payments</span>
+<strong id="pendingPayments">0</strong>
+</div>
+</div>
+
+<div class="panel">
+<div class="toprow">
+<h2>Company Applications</h2>
+<span class="count">Approval</span>
+</div>
+<div id="adminCompanies">
+<div class="empty">በመጫን ላይ...</div>
+</div>
+
+<h2 class="sectionTitle">Payment Verification</h2>
+<div id="adminPayments">
+<div class="empty">በመጫን ላይ...</div>
+</div>
+
+<button class="secondary" id="refreshAdmin">Refresh Data</button>
+<button class="secondary danger" id="logoutAdmin">Logout</button>
+<div class="msg" id="adminMsg"></div>
+</div>
+</section>
+
 </main>
+
 <script type="module">
-import {initializeApp} from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,signOut} from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-import {getFirestore,collection,getDocs,doc,getDoc} from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
-import {getFunctions,httpsCallable} from "https://www.gstatic.com/firebasejs/11.6.1/firebase-functions.js";
-const firebaseConfig={apiKey:"AIzaSyDQe35VGSOVhbvsSxHOFBXy7OZ1-w-Vr8Q",authDomain:"hanitech-distributor-manager.firebaseapp.com",projectId:"hanitech-distributor-manager",storageBucket:"hanitech-distributor-manager.firebasestorage.app",messagingSenderId:"910462085192",appId:"1:910462085192:web:bc4c8a72455de1c94ed07d"};
-const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app),functions=getFunctions(app,"us-central1");
-const $=id=>document.getElementById(id);
-function view(id){["authView","companyView","createView","dashboardView"].forEach(x=>$(x).classList.toggle("hidden",x!==id))}
-function err(e){return e?.message?.replace(/^Firebase:\s*/,"")||"ስህተት ተፈጥሯል።"}
-let register=false;
-$("toggleAuth").onclick=()=>{register=!register;$("authTitle").textContent=register?"አዲስ መለያ ይፍጠሩ":"ወደ መለያዎ ይግቡ";$("authSubmit").textContent=register?"Create Account":"Login";$("toggleAuth").textContent=register?"ወደ Login ይመለሱ":"አዲስ መለያ ይፍጠሩ / Create account";$("password").autocomplete=register?"new-password":"current-password";$("authMsg").textContent=""};
-$("authSubmit").onclick=async()=>{const email=$("email").value.trim(),password=$("password").value;if(!email||!password){$("authMsg").textContent="Email እና Password ያስገቡ።";return} $("authSubmit").disabled=true;$("authMsg").textContent="በመግባት ላይ...";try{if(register)await createUserWithEmailAndPassword(auth,email,password);else await signInWithEmailAndPassword(auth,email,password)}catch(e){$("authMsg").textContent=err(e)}finally{$("authSubmit").disabled=false}};
-onAuthStateChanged(auth,async user=>{if(!user){view("authView");return}await loadCompanies(user)});
-async function loadCompanies(user){view("companyView");$("companyMsg").textContent="";$("companies").innerHTML='<div class="empty">በመጫን ላይ...</div>';try{const snap=await getDocs(collection(db,"users",user.uid,"companies"));$("companyCount").textContent=snap.size+" Companies";if(snap.empty){$("companies").innerHTML='<div class="empty">ገና ድርጅት አልተገኘም።<br>አዲስ ድርጅት ለመፍጠር ከታች ያለውን ቁልፍ ይጫኑ።</div>';return}$("companies").innerHTML="";snap.forEach(m=>{const d=m.data(),b=document.createElement("button");b.className="company";b.innerHTML=`<span class="cicon">H</span><span class="cinfo"><span class="cname"></span><span class="crole"></span></span><span style="color:#D4AF37;font-size:22px">›</span>`;b.querySelector(".cname").textContent=d.companyName||"Company";b.querySelector(".crole").textContent=d.role||"member";b.onclick=()=>selectCompany(m.id,d.companyName);$("companies").appendChild(b)})}catch(e){$("companies").innerHTML='<div class="empty">Membership መረጃ ማንበብ አልተቻለም።</div>';$("companyMsg").textContent=err(e)}}
-async function selectCompany(id,name){$("companyMsg").textContent="ድርጅቱን በማረጋገጥ ላይ...";try{const s=await getDoc(doc(db,"companies",id));if(!s.exists())throw Error("Company record not found");sessionStorage.setItem("hanitechCompanyId",id);sessionStorage.setItem("hanitechCompanyName",s.data().name||name||"Company");$("dashboardCompany").textContent=s.data().name||name||"Company";view("dashboardView")}catch(e){$("companyMsg").textContent=err(e)}}
-$("showCreate").onclick=()=>{view("createView");$("createMsg").textContent=""};$("cancelCreate").onclick=()=>view("companyView");
-$("createCompany").onclick=async()=>{const name=$("companyName").value.trim();if(!name){$("createMsg").textContent="የድርጅት ስም ያስፈልጋል።";return}const btn=$("createCompany");btn.disabled=true;$("createMsg").textContent="ድርጅት በመፍጠር ላይ...";try{const create= httpsCallable(functions,"createCompany");const result=await create({name,businessType:$("businessType").value,phone:$("phone").value.trim(),address:$("address").value.trim()});$("companyName").value=$("phone").value=$("address").value="";await loadCompanies(auth.currentUser);$("companyMsg").textContent="ድርጅቱ በተሳካ ሁኔታ ተፈጥሯል።"}catch(e){$("createMsg").textContent=err(e)+" — Cloud Function ገና ካልተጫነ Functions deploy ያስፈልጋል።"}finally{btn.disabled=false}};
-async function logout(){sessionStorage.removeItem("hanitechCompanyId");sessionStorage.removeItem("hanitechCompanyName");await signOut(auth)}
-$("logoutCompany").onclick=logout;$("logoutDash").onclick=logout;$("switchCompany").onclick=()=>{sessionStorage.removeItem("hanitechCompanyId");loadCompanies(auth.currentUser)};
-</script></body></html>
+
+import {
+initializeApp
+} from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+
+import {
+getAuth,
+onAuthStateChanged,
+signInWithEmailAndPassword,
+createUserWithEmailAndPassword,
+signOut
+} from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+
+import {
+getFirestore,
+collection,
+getDocs,
+doc,
+getDoc,
+writeBatch,
+serverTimestamp,
+updateDoc
+} from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+const firebaseConfig = {
+apiKey:"AIzaSyDQe35VGSOVhbvsSxHOFBXy7OZ1-w-Vr8Q",
+authDomain:"hanitech-distributor-manager.firebaseapp.com",
+projectId:"hanitech-distributor-manager",
+storageBucket:"hanitech-distributor-manager.firebasestorage.app",
+messagingSenderId:"910462085192",
+appId:"1:910462085192:web:bc4c8a72455de1c94ed07d"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+const $ = id => document.getElementById(id);
+
+let register = false;
+let selectedPaymentCompany = null;
+
+function view(id){
+[
+"authView",
+"companyView",
+"createView",
+"paymentView",
+"dashboardView",
+"adminView"
+].forEach(x=>{
+$(x).classList.toggle("hidden",x!==id);
+});
+}
+
+function err(e){
+return e?.message?.replace(/^Firebase:\s*/,"")
+|| "ስህተት ተፈጥሯል።";
+}
+
+function statusBadge(status){
+const names={
+pending:"Pending",
+active:"Active",
+approved:"Approved",
+rejected:"Rejected",
+verified:"Verified",
+unpaid:"Unpaid"
+};
+const cls=status==="active"||status==="approved"||status==="verified"
+?"active":status==="rejected"?"rejected":"pending";
+
+return `<span class="status ${cls}">${names[status]||status||"Unknown"}</span>`;
+}
+
+// AUTH MODE
+$("toggleAuth").onclick=()=>{
+register=!register;
+
+$("authTitle").textContent=register
+?"አዲስ መለያ ይፍጠሩ"
+:"ወደ መለያዎ ይግቡ";
+
+$("authSubmit").textContent=register
+?"Create Account":"Login";
+
+$("toggleAuth").textContent=register
+?"ወደ Login ይመለሱ"
+:"አዲስ መለያ ይፍጠሩ / Create account";
+
+$("password").autocomplete=register
+?"new-password":"current-password";
+
+$("authMsg").textContent="";
+};
+
+// LOGIN / REGISTER
+$("authSubmit").onclick=async()=>{
+const email=$("email").value.trim();
+const password=$("password").value;
+
+if(!email||!password){
+$("authMsg").textContent="Email እና Password ያስገቡ።";
+return;
+}
+
+const btn=$("authSubmit");
+btn.disabled=true;
+$("authMsg").textContent="በመግባት ላይ...";
+
+try{
+if(register){
+await createUserWithEmailAndPassword(auth,email,password);
+}else{
+await signInWithEmailAndPassword(auth,email,password);
+}
+}catch(e){
+$("authMsg").textContent=err(e);
+}finally{
+btn.disabled=false;
+}
+};
+
+// AUTH STATE
+onAuthStateChanged(auth,async user=>{
+if(!user){
+view("authView");
+return;
+}
+
+try{
+const adminDoc=await getDoc(doc(db,"admins",user.uid));
+
+if(adminDoc.exists()
+&& adminDoc.data().role==="superadmin"
+&& adminDoc.data().active===true){
+
+view("adminView");
+await loadAdminData();
+}else{
+await loadCompanies(user);
+}
+}catch(e){
+view("companyView");
+$("companyMsg").textContent=err(e);
+}
+});
+
+// COMPANY LIST
+async function loadCompanies(user){
+view("companyView");
+$("companyMsg").textContent="";
+$("companies").innerHTML=
+'<div class="empty">በመጫን ላይ...</div>';
+
+try{
+const snap=await getDocs(
+collection(db,"users",user.uid,"companies")
+);
+
+$("companyCount").textContent=snap.size+" Companies";
+
+if(snap.empty){
+$("companies").innerHTML=
+'<div class="empty">ገና ድርጅት አልተገኘም።<br>አዲስ ድርጅት ይመዝግቡ።</div>';
+return;
+}
+
+$("companies").innerHTML="";
+
+snap.forEach(m=>{
+const d=m.data();
+const status=d.status||"pending";
+
+const card=document.createElement("div");
+card.className="actionCard";
+
+const title=document.createElement("h3");
+title.textContent=d.companyName||"Company";
+
+const info=document.createElement("p");
+info.textContent="Role: "+(d.role||"member");
+
+const badge=document.createElement("div");
+badge.innerHTML=statusBadge(status);
+
+card.append(title,info,badge);
+
+if(status==="active"){
+const open=document.createElement("button");
+open.className="primary";
+open.textContent="Open Company";
+open.onclick=()=>selectCompany(m.id,d.companyName);
+card.appendChild(open);
+}else if(status==="pending"){
+const pay=document.createElement("button");
+pay.className="secondary";
+pay.textContent="Submit Payment";
+pay.onclick=()=>openPayment(m.id,d.companyName);
+card.appendChild(pay);
+}
+
+$("companies").appendChild(card);
+});
+
+}catch(e){
+$("companies").innerHTML=
+'<div class="empty">የድርጅት መረጃ ማንበብ አልተቻለም።</div>';
+$("companyMsg").textContent=err(e);
+}
+}
+
+// SELECT COMPANY
+async function selectCompany(id,name){
+$("companyMsg").textContent="በማረጋገጥ ላይ...";
+
+try{
+const s=await getDoc(doc(db,"companies",id));
+
+if(!s.exists())throw Error("Company record not found");
+
+const data=s.data();
+
+if(data.subscriptionStatus!=="active"){
+throw Error("ይህ ድርጅት ገና አልጸደቀም።");
+}
+
+const member=await getDoc(
+doc(db,"companies",id,"members",auth.currentUser.uid)
+);
+
+if(!member.exists()||member.data().status!=="active"){
+throw Error("የድርጅት አባልነትዎ ገና አልነቃም።");
+}
+
+sessionStorage.setItem("hanitechCompanyId",id);
+sessionStorage.setItem("hanitechCompanyName",data.name||name||"Company");
+
+$("dashboardCompany").textContent=data.name||name||"Company";
+
+view("dashboardView");
+
+}catch(e){
+$("companyMsg").textContent=err(e);
+}
+}
+
+// CREATE COMPANY FORM
+$("showCreate").onclick=()=>{
+view("createView");
+$("createMsg").textContent="";
+};
+
+$("cancelCreate").onclick=()=>{
+loadCompanies(auth.currentUser);
+};
+
+// CREATE COMPANY USING FIRESTORE BATCH
+$("createCompany").onclick=async()=>{
+const user=auth.currentUser;
+const name=$("companyName").value.trim();
+
+if(!user){
+$("createMsg").textContent="እባክዎ Login ያድርጉ።";
+return;
+}
+
+if(!name){
+$("createMsg").textContent="የድርጅት ስም ያስፈልጋል።";
+return;
+}
+
+const btn=$("createCompany");
+btn.disabled=true;
+$("createMsg").textContent="ማመልከቻውን በመላክ ላይ...";
+
+try{
+
+const companyRef=doc(collection(db,"companies"));
+const memberRef=doc(
+db,"companies",companyRef.id,"members",user.uid
+);
+const userCompanyRef=doc(
+db,"users",user.uid,"companies",companyRef.id
+);
+
+const companyData={
+name:name,
+businessType:$("businessType").value,
+phone:$("phone").value.trim(),
+address:$("address").value.trim(),
+ownerUid:user.uid,
+subscriptionStatus:"pending",
+paymentStatus:"unpaid",
+createdAt:serverTimestamp(),
+updatedAt:serverTimestamp()
+};
+
+const memberData={
+uid:user.uid,
+role:"admin",
+status:"pending",
+joinedAt:serverTimestamp()
+};
+
+const userCompanyData={
+companyName:name,
+companyId:companyRef.id,
+role:"admin",
+status:"pending",
+createdAt:serverTimestamp()
+};
+
+const batch=writeBatch(db);
+
+batch.set(companyRef,companyData);
+batch.set(memberRef,memberData);
+batch.set(userCompanyRef,userCompanyData);
+
+await batch.commit();
+
+$("companyName").value="";
+$("phone").value="";
+$("address").value="";
+
+$("createMsg").textContent="ማመልከቻው ተልኳል።";
+await loadCompanies(user);
+
+}catch(e){
+$("createMsg").textContent=err(e);
+}finally{
+btn.disabled=false;
+}
+};
+
+// PAYMENT FORM
+function openPayment(companyId,companyName){
+selectedPaymentCompany=companyId;
+$("paymentCompanyName").textContent=companyName;
+$("paymentMsg").textContent="";
+$("paymentAmount").value="";
+$("paymentReference").value="";
+view("paymentView");
+}
+
+$("cancelPayment").onclick=()=>{
+loadCompanies(auth.currentUser);
+};
+
+// SUBMIT PAYMENT
+$("submitPayment").onclick=async()=>{
+const user=auth.currentUser;
+
+const amount=Number($("paymentAmount").value);
+const reference=$("paymentReference").value.trim();
+
+if(!amount||amount<=0||!reference){
+$("paymentMsg").textContent=
+"የክፍያ መጠንና Reference ያስገቡ።";
+return;
+}
+
+const btn=$("submitPayment");
+btn.disabled=true;
+$("paymentMsg").textContent="በመላክ ላይ...";
+
+try{
+const company=await getDoc(
+doc(db,"companies",selectedPaymentCompany)
+);
+
+if(!company.exists())throw Error("Company not found");
+
+const paymentRef=doc(collection(db,"payments"));
+
+await writeBatch(db).set(
+paymentRef,{
+companyId:selectedPaymentCompany,
+ownerUid:user.uid,
+method:$("paymentMethod").value,
+amount:amount,
+reference:reference,
+status:"pending",
+createdAt:serverTimestamp()
+}
+).commit();
+
+$("paymentMsg").textContent=
+"የክፍያ ማመልከቻ ተልኳል።";
+
+await loadCompanies(user);
+
+}catch(e){
+$("paymentMsg").textContent=err(e);
+}finally{
+btn.disabled=false;
+}
+};
+
+// ADMIN DATA
+async function loadAdminData(){
+$("adminMsg").textContent="";
+
+try{
+const [companySnap,paymentSnap]=await Promise.all([
+getDocs(collection(db,"companies")),
+getDocs(collection(db,"payments"))
+]);
+
+const companies=[];
+const payments=[];
+
+companySnap.forEach(d=>{
+companies.push({id:d.id,...d.data()});
+});
+
+paymentSnap.forEach(d=>{
+payments.push({id:d.id,...d.data()});
+});
+
+$("totalCompanies").textContent=companies.length;
+$("pendingCompanies").textContent=
+companies.filter(c=>c.subscriptionStatus==="pending").length;
+
+$("totalPayments").textContent=payments.length;
+$("pendingPayments").textContent=
+payments.filter(p=>p.status==="pending").length;
+
+renderAdminCompanies(companies);
+renderAdminPayments(payments);
+
+}catch(e){
+$("adminMsg").textContent=err(e);
+}
+}
+
+// ADMIN COMPANY LIST
+function renderAdminCompanies(items){
+const container=$("adminCompanies");
+container.innerHTML="";
+
+if(!items.length){
+container.innerHTML=
+'<div class="empty">የተመዘገበ ድርጅት የለም።</div>';
+return;
+}
+
+items.forEach(c=>{
+const card=document.createElement("div");
+card.className="actionCard";
+
+const title=document.createElement("h3");
+title.textContent=c.name||"Company";
+
+const info=document.createElement("p");
+info.textContent=
+"Type: "+(c.businessType||"Other")+
+" | Phone: "+(c.phone||"-");
+
+const owner=document.createElement("p");
+owner.textContent="Owner UID: "+(c.ownerUid||"-");
+
+const status=document.createElement("div");
+status.innerHTML=
+"Subscription: "+statusBadge(c.subscriptionStatus)+
+" Payment: "+statusBadge(c.paymentStatus);
+
+card.append(title,info,owner,status);
+
+if(c.subscriptionStatus==="pending"){
+const actions=document.createElement("div");
+actions.className="actions";
+
+const approve=document.createElement("button");
+approve.className="success";
+approve.textContent="Approve";
+
+const reject=document.createElement("button");
+reject.className="danger";
+reject.textContent="Reject";
+
+approve.onclick=()=>approveCompany(c);
+reject.onclick=()=>rejectCompany(c);
+
+actions.append(approve,reject);
+card.appendChild(actions);
+}
+
+container.appendChild(card);
+});
+}
+
+// APPROVE COMPANY
+async function approveCompany(c){
+if(c.paymentStatus!=="paid"){
+$("adminMsg").textContent=
+"መጀመሪያ የክፍያ ማረጋገጫ ማጠናቀቅ አለብዎት።";
+return;
+}
+
+if(!confirm("ይህን ድርጅት ማጽደቅ ይፈልጋሉ?"))return;
+
+try{
+const batch=writeBatch(db);
+
+batch.update(doc(db,"companies",c.id),{
+subscriptionStatus:"active",
+approvedAt:serverTimestamp(),
+updatedAt:serverTimestamp()
+});
+
+batch.update(
+doc(db,"companies",c.id,"members",c.ownerUid),
+{status:"active"}
+);
+
+batch.update(
+doc(db,"users",c.ownerUid,"companies",c.id),
+{status:"active"}
+);
+
+await batch.commit();
+
+$("adminMsg").textContent="ድርጅቱ ጸድቋል።";
+await loadAdminData();
+
+}catch(e){
+$("adminMsg").textContent=err(e);
+}
+}
+
+// REJECT COMPANY
+async function rejectCompany(c){
+if(!confirm("ይህን ድርጅት Reject ማድረግ ይፈልጋሉ?"))return;
+
+try{
+const batch=writeBatch(db);
+
+batch.update(doc(db,"companies",c.id),{
+subscriptionStatus:"rejected",
+updatedAt:serverTimestamp()
+});
+
+batch.update(
+doc(db,"companies",c.id,"members",c.ownerUid),
+{status:"rejected"}
+);
+
+batch.update(
+doc(db,"users",c.ownerUid,"companies",c.id),
+{status:"rejected"}
+);
+
+await batch.commit();
+
+$("adminMsg").textContent="ድርጅቱ Rejected ተደርጓል።";
+await loadAdminData();
+
+}catch(e){
+$("adminMsg").textContent=err(e);
+}
+}
+
+// ADMIN PAYMENT LIST
+function renderAdminPayments(items){
+const container=$("adminPayments");
+container.innerHTML="";
+
+if(!items.length){
+container.innerHTML=
+'<div class="empty">የክፍያ ማመልከቻ የለም።</div>';
+return;
+}
+
+items.forEach(p=>{
+const card=document.createElement("div");
+card.className="actionCard";
+
+const title=document.createElement("h3");
+title.textContent=p.method||"Payment";
+
+const info=document.createElement("p");
+info.textContent=
+"Amount: "+p.amount+
+" | Reference: "+p.reference;
+
+const company=document.createElement("p");
+company.textContent="Company ID: "+p.companyId;
+
+const status=document.createElement("div");
+status.innerHTML=statusBadge(p.status);
+
+card.append(title,info,company,status);
+
+if(p.status==="pending"){
+const actions=document.createElement("div");
+actions.className="actions";
+
+const verify=document.createElement("button");
+verify.className="success";
+verify.textContent="Verify";
+
+const reject=document.createElement("button");
+reject.className="danger";
+reject.textContent="Reject";
+
+verify.onclick=()=>verifyPayment(p);
+reject.onclick=()=>rejectPayment(p);
+
+actions.append(verify,reject);
+card.appendChild(actions);
+}
+
+container.appendChild(card);
+});
+}
+
+// VERIFY PAYMENT
+async function verifyPayment(p){
+if(!confirm("ይህን ክፍያ ማረጋገጥ ይፈልጋሉ?"))return;
+
+try{
+const batch=writeBatch(db);
+
+batch.update(doc(db,"payments",p.id),{
+status:"verified",
+verifiedAt:serverTimestamp()
+});
+
+batch.update(doc(db,"companies",p.companyId),{
+paymentStatus:"paid",
+updatedAt:serverTimestamp()
+});
+
+await batch.commit();
+
+$("adminMsg").textContent=
+"ክፍያው ተረጋግጧል። አሁን ድርጅቱን Approve ያድርጉ።";
+
+await loadAdminData();
+
+}catch(e){
+$("adminMsg").textContent=err(e);
+}
+}
+
+// REJECT PAYMENT
+async function rejectPayment(p){
+if(!confirm("ይህን ክፍያ Reject ማድረግ ይፈልጋሉ?"))return;
+
+try{
+await updateDoc(doc(db,"payments",p.id),{
+status:"rejected",
+rejectedAt:serverTimestamp()
+});
+
+$("adminMsg").textContent="ክፍያው Rejected ተደርጓል።";
+await loadAdminData();
+
+}catch(e){
+$("adminMsg").textContent=err(e);
+}
+}
+
+// REFRESH ADMIN
+$("refreshAdmin").onclick=loadAdminData;
+
+// LOGOUT
+async function logout(){
+sessionStorage.removeItem("hanitechCompanyId");
+sessionStorage.removeItem("hanitechCompanyName");
+await signOut(auth);
+}
+
+$("logoutCompany").onclick=logout;
+$("logoutDash").onclick=logout;
+$("logoutAdmin").onclick=logout;
+
+$("switchCompany").onclick=()=>{
+sessionStorage.removeItem("hanitechCompanyId");
+loadCompanies(auth.currentUser);
+};
+
+</script>
+</body>
+</html>
