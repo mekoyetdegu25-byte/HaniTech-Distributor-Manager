@@ -1,96 +1,116 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#252629">
-  <meta name="description" content="HaniTech Distributor Manager - Enterprise distribution management">
-  <title>HaniTech Distributor Manager</title>
-  <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="./css/theme.css">
-  <link rel="stylesheet" href="./css/app.css">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+Ethiopic:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HY Distributor Manager</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="style.css" />
 </head>
-<body>
-  <div id="authScreen" class="auth-screen">
-    <div class="auth-brand">
-      <div class="brand-mark">H</div>
-      <div><div class="brand-name">Hani<span>Tech</span></div><div class="brand-sub">DISTRIBUTOR MANAGER</div></div>
+<body class="min-h-screen flex flex-col md:flex-row bg-slate-50 text-slate-900">
+
+  <!-- Desktop Sidebar -->
+  <aside class="hidden md:flex md:w-64 md:flex-col bg-white border-r border-slate-200 shrink-0">
+    <div class="p-5 border-b border-slate-200 flex items-center gap-3">
+      <!-- Metallic Gold & Silver HY SVG Brand Emblem -->
+      <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-yellow-400 via-amber-500 to-slate-400 p-0.5 shadow-sm flex items-center justify-center">
+        <div class="w-full h-full bg-white rounded-[10px] flex items-center justify-center font-extrabold text-sm tracking-tight">
+          <span class="text-amber-500">H</span><span class="text-slate-500">Y</span>
+        </div>
+      </div>
+      <div>
+        <h1 class="font-bold text-sm text-slate-900 leading-tight" data-i18n="appTitle">HY Distributor Manager</h1>
+        <p class="text-[10px] font-semibold tracking-wider text-slate-400 uppercase" data-i18n="appSubtitle">DISTRIBUTION SYSTEM</p>
+      </div>
     </div>
-    <div class="auth-card">
-      <div class="eyebrow">BUSINESS MANAGEMENT PLATFORM</div>
-      <h1>Welcome back</h1>
-      <p class="muted">Sign in to manage your distribution business.</p>
-      <form id="loginForm" class="form-stack">
-        <label>Email address<input id="email" type="email" autocomplete="username" required placeholder="name@company.com"></label>
-        <label>Password<input id="password" type="password" autocomplete="current-password" required placeholder="Enter your password"></label>
-        <button class="btn btn-primary btn-block" type="submit">Sign in <span>→</span></button>
-      </form>
-      <div class="auth-note">Firebase Authentication is configured in <code>js/firebase.js</code>.</div>
-      <div id="authMessage" class="message" role="status"></div>
+
+    <nav class="flex-1 py-4 space-y-1">
+      <button onclick="switchTab('dashboard')" data-tab="dashboard" class="nav-item active w-full flex items-center gap-3 px-5 py-3 text-sm text-slate-700 hover:bg-slate-50 transition">
+        <span>📊</span> <span data-i18n="dashboard">Dashboard</span>
+      </button>
+      <button onclick="switchTab('suppliers')" data-tab="suppliers" class="nav-item w-full flex items-center gap-3 px-5 py-3 text-sm text-slate-700 hover:bg-slate-50 transition">
+        <span>🏭</span> <span data-i18n="suppliers">Suppliers & Stock-In</span>
+      </button>
+      <button onclick="switchTab('products')" data-tab="products" class="nav-item w-full flex items-center gap-3 px-5 py-3 text-sm text-slate-700 hover:bg-slate-50 transition">
+        <span>📦</span> <span data-i18n="products">Products / Inventory</span>
+      </button>
+      <button onclick="switchTab('distributors')" data-tab="distributors" class="nav-item w-full flex items-center gap-3 px-5 py-3 text-sm text-slate-700 hover:bg-slate-50 transition">
+        <span>🤝</span> <span data-i18n="distributors">Distributors</span>
+      </button>
+      <button onclick="switchTab('dispatch')" data-tab="dispatch" class="nav-item w-full flex items-center gap-3 px-5 py-3 text-sm text-slate-700 hover:bg-slate-50 transition">
+        <span>🚚</span> <span data-i18n="dispatch">Stock & Dispatch</span>
+      </button>
+      <button onclick="switchTab('payments')" data-tab="payments" class="nav-item w-full flex items-center gap-3 px-5 py-3 text-sm text-slate-700 hover:bg-slate-50 transition">
+        <span>💳</span> <span data-i18n="payments">Payments & Credit</span>
+      </button>
+    </nav>
+
+    <div class="p-4 border-t border-slate-200">
+      <span id="firebaseBadge" class="px-3 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-800">● Demo Mode</span>
     </div>
-    <div class="auth-footer">© 2026 HaniTech · Distribution operations, simplified.</div>
+  </aside>
+
+  <!-- Main Workspace -->
+  <div class="flex-1 flex flex-col min-w-0">
+    <!-- Top Header -->
+    <header class="bg-white border-b border-slate-200 px-4 md:px-6 py-3.5 flex items-center justify-between sticky top-0 z-20">
+      <div class="flex items-center gap-2.5 md:hidden">
+        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-yellow-400 to-slate-400 p-0.5">
+          <div class="w-full h-full bg-white rounded-[6px] flex items-center justify-center font-extrabold text-xs">
+            <span class="text-amber-500">H</span><span class="text-slate-500">Y</span>
+          </div>
+        </div>
+        <span class="font-bold text-sm" data-i18n="appTitle">HY Distributor</span>
+      </div>
+
+      <div class="hidden md:block">
+        <p class="text-xs text-slate-500">HY Distribution Operations</p>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <!-- Bilingual Toggle -->
+        <div class="bg-slate-100 p-1 rounded-lg border border-slate-200 flex items-center">
+          <button id="btn-en" onclick="setLanguage('en')" class="px-2.5 py-1 rounded-md text-xs font-bold bg-yellow-400 text-slate-900">EN</button>
+          <button id="btn-am" onclick="setLanguage('am')" class="px-2.5 py-1 rounded-md text-xs font-medium text-slate-600">አማ</button>
+        </div>
+
+        <button onclick="openModal('dispatch')" class="gold-btn px-3.5 py-2 rounded-lg text-xs" data-i18n="newDispatch">+ New Dispatch</button>
+      </div>
+    </header>
+
+    <!-- Dynamic View Container -->
+    <main id="mainView" class="flex-1 p-4 md:p-6 max-w-7xl w-full mx-auto"></main>
   </div>
 
-  <div id="appShell" class="app-shell hidden">
-    <aside class="sidebar" id="sidebar">
-      <div class="sidebar-brand">
-        <div class="brand-mark small">H</div>
-        <div><div class="brand-name">Hani<span>Tech</span></div><div class="brand-sub">DISTRIBUTOR MANAGER</div></div>
-        <button class="icon-btn mobile-close" id="closeSidebar" aria-label="Close menu">×</button>
-      </div>
-      <div class="company-switch">
-        <div class="company-avatar">HT</div>
-        <div class="company-info"><strong id="companyName">My Company</strong><small>Business workspace</small></div>
-        <span class="chevron">⌄</span>
-      </div>
-      <div class="nav-caption">WORKSPACE</div>
-      <nav id="mainNav" class="main-nav">
-        <button class="nav-item active" data-page="dashboard"><span class="nav-icon">▦</span>Dashboard</button>
-        <div class="nav-caption">OPERATIONS</div>
-        <button class="nav-item" data-page="products"><span class="nav-icon">▣</span>Products & Inventory</button>
-        <button class="nav-item" data-page="purchases"><span class="nav-icon">↙</span>Purchasing</button>
-        <button class="nav-item" data-page="sales"><span class="nav-icon">↗</span>Sales Orders</button>
-        <button class="nav-item" data-page="deliveries"><span class="nav-icon">▰</span>Deliveries</button>
-        <button class="nav-item" data-page="customers"><span class="nav-icon">♙</span>Customers</button>
-        <button class="nav-item" data-page="suppliers"><span class="nav-icon">♧</span>Suppliers</button>
-        <div class="nav-caption">FINANCE & PEOPLE</div>
-        <button class="nav-item" data-page="payments"><span class="nav-icon">＄</span>Payments & Credits</button>
-        <button class="nav-item" data-page="expenses"><span class="nav-icon">−</span>Expenses</button>
-        <button class="nav-item" data-page="reps"><span class="nav-icon">♧</span>Sales Representatives</button>
-        <button class="nav-item" data-page="commissions"><span class="nav-icon">％</span>Commissions</button>
-        <div class="nav-caption">INSIGHTS & CONTROL</div>
-        <button class="nav-item" data-page="reports"><span class="nav-icon">▤</span>Reports & Analytics</button>
-        <button class="nav-item" data-page="members"><span class="nav-icon">♙</span>Team & Permissions</button>
-        <button class="nav-item" data-page="settings"><span class="nav-icon">⚙</span>Settings</button>
-      </nav>
-      <div class="sidebar-bottom">
-        <div class="support-card"><div class="support-icon">✦</div><strong>Need assistance?</strong><p>Contact HaniTech support for help with your workspace.</p><a href="mailto:support@hanitech.com">Get support ↗</a></div>
-        <button class="profile-row" id="signOutBtn"><div class="profile-avatar">U</div><div class="profile-meta"><strong id="userEmail">User account</strong><small>Sign out</small></div><span>↗</span></button>
-      </div>
-    </aside>
+  <!-- Mobile Bottom Navigation -->
+  <nav class="md:hidden fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 flex justify-around py-2 z-30">
+    <button onclick="switchTab('dashboard')" data-tab="dashboard" class="mobile-nav-item active flex flex-col items-center text-[11px] text-slate-500">
+      <span class="text-base">📊</span>
+      <span data-i18n="dashboard">Dashboard</span>
+    </button>
+    <button onclick="switchTab('suppliers')" data-tab="suppliers" class="mobile-nav-item flex flex-col items-center text-[11px] text-slate-500">
+      <span class="text-base">🏭</span>
+      <span>Suppliers</span>
+    </button>
+    <button onclick="switchTab('products')" data-tab="products" class="mobile-nav-item flex flex-col items-center text-[11px] text-slate-500">
+      <span class="text-base">📦</span>
+      <span>Stock</span>
+    </button>
+    <button onclick="switchTab('distributors')" data-tab="distributors" class="mobile-nav-item flex flex-col items-center text-[11px] text-slate-500">
+      <span class="text-base">🤝</span>
+      <span>Agents</span>
+    </button>
+    <button onclick="switchTab('payments')" data-tab="payments" class="mobile-nav-item flex flex-col items-center text-[11px] text-slate-500">
+      <span class="text-base">💳</span>
+      <span>Payments</span>
+    </button>
+  </nav>
 
-    <main class="main-area">
-      <header class="topbar">
-        <div class="topbar-left">
-          <button class="icon-btn menu-toggle" id="menuToggle" aria-label="Open menu">☰</button>
-          <div><div class="breadcrumb">Workspace <span>/</span> <strong id="breadcrumbPage">Dashboard</strong></div><div class="topbar-title" id="pageTitle">Dashboard overview</div></div>
-        </div>
-        <div class="topbar-actions">
-          <div class="date-chip" id="todayDate"></div>
-          <button class="icon-btn" id="themeToggle" title="Toggle appearance">◐</button>
-          <button class="icon-btn notification-btn" title="Notifications">♧<i></i></button>
-          <div class="top-user"><div class="profile-avatar">U</div></div>
-        </div>
-      </header>
-      <section class="content" id="pageContent"></section>
-      <footer class="app-footer"><span>HaniTech Distributor Manager</span><span>Professional business workspace · v1.0 foundation</span></footer>
-    </main>
+  <!-- Reusable Modal -->
+  <div id="modalOverlay" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div id="modalContent" class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-md w-full p-6"></div>
   </div>
-  <div id="toast" class="toast" role="status"></div>
-  <div id="modalRoot"></div>
-  <script type="module" src="./js/app.js"></script>
+
+  <script type="module" src="app.js"></script>
 </body>
 </html>

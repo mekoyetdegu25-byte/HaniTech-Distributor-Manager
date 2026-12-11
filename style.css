@@ -1,0 +1,78 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Ethiopic:wght@400;500;600;700&display=swap');
+
+:root {
+  --bg-main: #F8FAFC;
+  --bg-card: #FFFFFF;
+  --text-primary: #0F172A;
+  --text-secondary: #475569;
+  --border-silver: #CBD5E1;
+  --gold-primary: #EAB308;
+  --gold-hover: #CA8A04;
+  --gold-light: #FEF9C3;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: 'Inter', 'Noto Sans Ethiopic', sans-serif;
+  background-color: var(--bg-main);
+  color: var(--text-primary);
+  line-height: 1.5;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #F1F5F9;
+}
+::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94A3B8;
+}
+
+.gold-btn {
+  background: linear-gradient(135deg, #FACC15 0%, #EAB308 100%);
+  color: #0F172A;
+  font-weight: 600;
+  transition: all 0.2s ease;
+  box-shadow: 0 2px 6px rgba(234, 179, 8, 0.25);
+}
+.gold-btn:hover {
+  background: linear-gradient(135deg, #EAB308 0%, #CA8A04 100%);
+  transform: translateY(-1px);
+}
+
+.silver-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-silver);
+  border-radius: 14px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
+.nav-item.active {
+  background-color: var(--gold-light);
+  color: #854D0E;
+  border-right: 3px solid var(--gold-primary);
+  font-weight: 600;
+}
+
+.mobile-nav-item.active {
+  color: #CA8A04;
+  font-weight: 600;
+}
+
+@media (max-width: 768px) {
+  main {
+    padding-bottom: 5rem;
+  }
+}
